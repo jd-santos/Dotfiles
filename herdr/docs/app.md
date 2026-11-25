@@ -1,8 +1,8 @@
 # Herdr App
 
 The desktop window uses `~/.config/herdr-app/`, independently of the legacy
-Herdr TUI's `~/.config/herdr/config.toml`. The [`herdr-core`](../herdr-core/)
-package configures the terminal backend.
+Herdr TUI's `~/.config/herdr/config.toml`. The [`herdr-core`](core.md)
+configuration covers the terminal backend.
 
 This package carries over Dracula and disabled sounds from the TUI, preserves
 120% app zoom, and uses the app's direct shortcuts instead of the TUI's backtick
@@ -26,7 +26,7 @@ From the checkout:
 ```bash
 # Migrate the old settings symlink before Stow, or create local settings.
 ./bin/bin/merge-settings --herdr-app-only
-stow --no-folding --target="$HOME" herdr-app herdr-core
+stow --no-folding --target="$HOME" herdr
 herdr-app status
 ```
 
@@ -92,7 +92,7 @@ Parked and Done are yours, and running agents sit in a narrow strip. The
 grays with a blush accent. Todo cards come from small programs listed in
 `cardfile.json`; the shared list runs
 `~/bin/cardfile-todo` (from the `bin` package), which reads the shown repo's
-`todo/TODO.md`. See the [mod's README](.config/herdr-app/mods/cardfile/README.md)
+`todo/TODO.md`. See the [mod's README](../.config/herdr-app/mods/cardfile/README.md)
 for the card and board source contracts. Todo titles wrap; **Details** shows the
 full inline checklist and notes, with **Open work item** links for parent and
 child work records. **Work item** opens the parent record directly. `~/bin/cardfile-jira` puts a Jira

@@ -38,6 +38,10 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Changed
 
+- Consolidate Herdr App, Core, and legacy TUI configuration into the `herdr` Stow package. Unstow `herdr-app` and `herdr-core` before updating an existing checkout, then restow `herdr` with `--no-folding`; home-directory config paths stay the same.
+- Preserve OpenCode and cmux under `archive/` with restore instructions, and exclude them from bootstrap and the default install lists.
+- Explain how Pi, Herdr Card File, Neovim, fzf, and shared settings fit together in the README, with Claude Code as the primary work agent. Add live Pi and Herdr screenshots with staged demo content.
+
 - Let Pi inspect protected system paths without unnecessary approval prompts. In YOLO, successful standalone `mktemp -d` calls establish bounded scratch scope for ordinary writes and edits, with symlink-escape checks and no blanket trust of temporary directories.
 - Wrap Card File Todo titles and footer actions, and add read-only details with the full inline checklist, notes, source TODO access, and links to parent and child work records.
 

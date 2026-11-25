@@ -78,7 +78,7 @@ merge_herdr_app_settings() {
   local label="Herdr App"
   local app_home="${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}"
   local base
-  base="$(base_path "$app_home/settings.base.json" "herdr-app/.config/herdr-app/settings.base.json")"
+  base="$(base_path "$app_home/settings.base.json" "herdr/.config/herdr-app/settings.base.json")"
   local local_file="$app_home/settings.local.json"
   local output="$app_home/settings.json"
   local target target_dir tmp
@@ -103,7 +103,8 @@ merge_herdr_app_settings() {
     target="$(readlink "$output")"
     [[ "$target" == /* ]] || target="$app_home/$target"
     target_dir="$(cd -P "$(dirname "$target")" 2>/dev/null && pwd)" || return 1
-    if [[ "$target_dir/$(basename "$target")" != "$repo_root/herdr-app/.config/herdr-app/settings.json" ]]; then
+    if [[ "$target_dir/$(basename "$target")" != "$repo_root/herdr/.config/herdr-app/settings.json" &&
+          "$target_dir/$(basename "$target")" != "$repo_root/herdr-app/.config/herdr-app/settings.json" ]]; then
       echo "$label: settings.json is an unfamiliar symlink; back it up and replace the link with a local regular file" >&2
       return 1
     fi

@@ -954,7 +954,14 @@ skill returns the intended text with the PR link.
 
 ## README visuals
 
-The README uses two editable recreations, not live screenshots:
+The README includes a live demo capture, [`assets/pi-demo.png`](assets/pi-demo.png),
+cropped from the Herdr Card File screenshot. It uses Pi 1.6.1 with the tracked
+prompt, footer, and shelf extensions. Project content and test results are
+staged, not evidence of real work; provider-usage lookups and MCP are disabled.
+The Herdr capture uses dummy Todo entries and simulated agent states in an
+isolated Core session and App home, not the user's live workspace.
+
+The two editable SVG recreations remain available:
 
 - [`assets/prompt.svg`](assets/prompt.svg): prompt borders and compact telemetry,
   based on `ui-read-and-shortcuts.ts`, `footer.ts`, and `lib/shell-layout.ts`.

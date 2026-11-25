@@ -2,10 +2,10 @@
 
 `hc` runs persistent terminals. Its settings live in
 `~/.config/herdr-core/config.toml`; window appearance and keyboard shortcuts
-belong to the separate [`herdr-app`](../herdr-app/) package.
+belong to the [`Herdr App configuration`](app.md) in the same Stow package.
 
 ```bash
-stow --no-folding --target="$HOME" herdr-core
+stow --no-folding --target="$HOME" herdr
 ```
 
 Back up an existing config outside the checkout before stowing. Keep directories
