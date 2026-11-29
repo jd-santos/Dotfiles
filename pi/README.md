@@ -16,6 +16,14 @@ The files are managed with GNU Stow. Shared defaults live here; account details 
 | **Parent-directed subagents** | Focused scouting, implementation, and review run in child sessions. The parent owns integration; children can't spawn more children. FleetView shows progress below the editor. |
 | **Research and delivery workflows** | Parallel supplies web tools and longer research jobs. Shared skills handle planning, task tracking, reviews, and shipping; `/ship` is the entry point for delivery. |
 
+## Demo session
+
+![Pi with staged reading-list code, review notes, prompt borders, and session telemetry.](docs/assets/pi-demo.png)
+
+*Pi 1.6.1, cropped from a live Herdr capture. Content and test results are dummy
+data, not a real implementation or validation run. The demo loads the tracked
+prompt, footer, and shelf extensions without MCP or provider-usage lookups.*
+
 ## The prompt
 
 ![Recreation of the Pi prompt: directory, Git branch, and permission mode above the input; model and thinking below it; context, Codex allowance, output, cost, and the shelf button on the first footer row, and the session summary under them.](docs/assets/prompt.svg)
@@ -180,7 +188,7 @@ Run `merge-settings` after pulling changes, editing settings or MCP inputs, or u
 
 Restart Pi for changes to launch-time environment or package versions; `/reload` handles extension changes. Lens's diagnostics widget is hidden by the tracked `.pi-lens/config.json`; `/lens-widget-toggle` shows it for the current session without disabling Lens tools. If it still appears after a restart, check that `~/.pi-lens/config.json` links to the tracked config. Pi's Stow ignore rules exclude other Lens runtime files from individual deployment.
 
-The shared default is `openai-codex/gpt-6.1-sol` with medium thinking. Astra (`openai-codex/gpt-6-astra`) is also in the shortlist. OpenAI models use Codex, not OpenRouter. `Ctrl+P` cycles the configured shortlist; `/model` shows the full catalog. A resumed session can restore its old model: use `/new` or `pi --no-session` to start with the configured default. [Model list and wrapper behavior](docs/reference.md#settings)
+The shared default is `openai-codex/gpt-6.2-sol` with medium thinking. Astra (`openai-codex/gpt-6.2-astra`) is also in the shortlist. OpenAI models use Codex, not OpenRouter. `Ctrl+P` cycles the configured shortlist; `/model` shows the full catalog. A resumed session can restore its old model: use `/new` or `pi --no-session` to start with the configured default. [Model list and wrapper behavior](docs/reference.md#settings)
 
 The `~/bin/pi` wrapper resolves `op://` references for OpenRouter and Parallel keys through 1Password. Keep `~/bin` ahead of Homebrew on `PATH` so child launches use it too. On macOS inside Herdr, it enables 1Password desktop prompts when `OP_BIOMETRIC_UNLOCK_ENABLED` is unset; an explicit value takes precedence. Restart Pi to pick up changes. Local settings, generated config, auth, sessions, run history (`run-history.jsonl`), and helper scripts are ignored by Git. Keep private server URLs and account information out of tracked files. [MCP overrides and verification](docs/reference.md#mcp)
 

@@ -52,7 +52,7 @@ shared key on one machine, put it under `localOverrides` in the local file.
 Current shared settings include:
 
 - Theme: `catppuccin-mocha`
-- Default model: `openai-codex/gpt-6.1-sol`
+- Default model: `openai-codex/gpt-6.2-sol`
 - Thinking level: `medium`
 - Thinking block: visible on output
 - Startup: quiet
@@ -82,9 +82,9 @@ OpenAI shortlist entries use the Codex subscription provider (`openai-codex`), n
 
 Scoped model cycle:
 
-- `openai-codex/gpt-6.1-sol`
-- `openai-codex/gpt-6-astra`
-- `openai-codex/gpt-5.6-terra`
+- `openai-codex/gpt-6.2-sol`
+- `openai-codex/gpt-6.2-astra`
+- `openai-codex/gpt-6.1-terra`
 - `openai-codex/gpt-6-luna`
 - `openrouter/z-ai/glm-5.3-flash`
 - `openrouter/qwen/qwen3.8-27b`
@@ -205,12 +205,12 @@ below control cost and fan-out, not operating-system access.
 | Researcher | `openai-codex/gpt-6-luna` | Xhigh | Focused external research after its web tools are available |
 | Worker | `openai-codex/gpt-6-luna` | Xhigh | Bounded implementation |
 | Reviewer | `openai-codex/gpt-6-luna` | Xhigh | Fresh-context review |
-| Oracle | `openai-codex/gpt-6.1-sol` | High | Difficult decisions and assumption checks |
-| Delegate | `openai-codex/gpt-6.1-sol` | Medium | General delegated work |
+| Oracle | `openai-codex/gpt-6.2-sol` | High | Difficult decisions and assumption checks |
+| Delegate | `openai-codex/gpt-6.2-sol` | Medium | General delegated work |
 
 The strict model scope allows the retained
-`openai-codex/gpt-5.6-terra` route, `openai-codex/gpt-6-luna`,
-`openai-codex/gpt-6.1-sol`, and `openrouter/deepseek/deepseek-v4.1-*`.
+`openai-codex/gpt-6.1-terra` route, `openai-codex/gpt-6-luna`,
+`openai-codex/gpt-6.2-sol`, and `openrouter/deepseek/deepseek-v4.1-*`.
 Out-of-scope inherited models,
 explicit overrides, and fallback models fail instead of silently running.
 
@@ -954,7 +954,14 @@ skill returns the intended text with the PR link.
 
 ## README visuals
 
-The README uses two editable recreations, not live screenshots:
+The README includes a live demo capture, [`assets/pi-demo.png`](assets/pi-demo.png),
+cropped from the Herdr Card File screenshot. It uses Pi 1.6.1 with the tracked
+prompt, footer, and shelf extensions. Project content and test results are
+staged, not evidence of real work; provider-usage lookups and MCP are disabled.
+The Herdr capture uses dummy Todo entries and simulated agent states in an
+isolated Core session and App home, not the user's live workspace.
+
+The two editable SVG recreations remain available:
 
 - [`assets/prompt.svg`](assets/prompt.svg): prompt borders and compact telemetry,
   based on `ui-read-and-shortcuts.ts`, `footer.ts`, and `lib/shell-layout.ts`.

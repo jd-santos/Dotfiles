@@ -126,23 +126,23 @@ HOME="$home" HERDR_APP_HOME="$app" "$script" >/dev/null
 jq -e '.theme == "all-tools"' "$app/settings.json" >/dev/null
 
 # Fresh Stow deployment and restow leave generated settings/state outside Git.
-mkdir -p "$mini/herdr-app/.config/herdr-app/themes" "$fixture/deployed"
-cp "$repo/herdr-app/.stow-local-ignore" "$mini/herdr-app/.stow-local-ignore"
-cp "$repo/herdr-app/.config/herdr-app/settings.base.json" "$mini/herdr-app/.config/herdr-app/settings.base.json"
-cp "$repo/herdr-app/.config/herdr-app/themes/dracula.json" "$mini/herdr-app/.config/herdr-app/themes/dracula.json"
+mkdir -p "$mini/herdr/.config/herdr-app/themes" "$fixture/deployed"
+cp "$repo/herdr/.stow-local-ignore" "$mini/herdr/.stow-local-ignore"
+cp "$repo/herdr/.config/herdr-app/settings.base.json" "$mini/herdr/.config/herdr-app/settings.base.json"
+cp "$repo/herdr/.config/herdr-app/themes/dracula.json" "$mini/herdr/.config/herdr-app/themes/dracula.json"
 # Even accidentally created generated files must not be installed by Stow.
-printf '%s\n' '{"shouldNotDeploy":true}' > "$mini/herdr-app/.config/herdr-app/settings.json"
-printf '%s\n' '{"shouldNotDeploy":true}' > "$mini/herdr-app/.config/herdr-app/settings.local.json"
-stow --dir="$mini" --target="$fixture/deployed" --no-folding herdr-app
+printf '%s\n' '{"shouldNotDeploy":true}' > "$mini/herdr/.config/herdr-app/settings.json"
+printf '%s\n' '{"shouldNotDeploy":true}' > "$mini/herdr/.config/herdr-app/settings.local.json"
+stow --dir="$mini" --target="$fixture/deployed" --no-folding herdr
 installed="$fixture/deployed/.config/herdr-app"
 [[ -L "$installed/settings.base.json" && ! -e "$installed/settings.json" && ! -e "$installed/settings.local.json" ]]
 HOME="$fixture/deployed" HERDR_APP_HOME="$installed" bash "$mini/bin/bin/merge-settings" --herdr-app-only >/dev/null
 [[ -f "$installed/settings.json" && ! -L "$installed/settings.json" ]]
 jq -e '.theme == "dracula" and .shouldNotDeploy == null' "$installed/settings.json" >/dev/null
 printf '%s\n' '{}' > "$installed/shared.json"
-stow --dir="$mini" --target="$fixture/deployed" --no-folding -R herdr-app
+stow --dir="$mini" --target="$fixture/deployed" --no-folding -R herdr
 [[ ! -L "$installed" && ! -L "$installed/themes" && ! -L "$installed/settings.json" ]]
-[[ ! -e "$mini/herdr-app/.config/herdr-app/shared.json" ]]
+[[ ! -e "$mini/herdr/.config/herdr-app/shared.json" ]]
 
 if HOME="$home" HERDR_APP_HOME="$app" "$script" --unknown >/dev/null 2>&1; then
   echo 'Expected an unknown option to fail' >&2

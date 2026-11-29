@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-const source = readFileSync(new URL("../../herdr-app/.config/herdr-app/mods/cardfile/main.js", import.meta.url), "utf8");
+const source = readFileSync(new URL("../../herdr/.config/herdr-app/mods/cardfile/main.js", import.meta.url), "utf8");
 function element(kind = "div", path = null) {
   const state = { kind, path, children: [], props: {} };
   const proxy = new Proxy(state, {

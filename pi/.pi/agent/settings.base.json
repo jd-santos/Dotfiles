@@ -6,9 +6,9 @@
   ],
   "enableSkillCommands": true,
   "enabledModels": [
-    "openai-codex/gpt-6.1-sol",
-    "openai-codex/gpt-6-astra",
-    "openai-codex/gpt-5.6-terra",
+    "openai-codex/gpt-6.2-sol",
+    "openai-codex/gpt-6.2-astra",
+    "openai-codex/gpt-6.1-terra",
     "openai-codex/gpt-6-luna",
     "openrouter/z-ai/glm-5.3-flash",
     "openrouter/qwen/qwen3.8-27b",
@@ -29,9 +29,9 @@
       "enforce": true,
       "strict": true,
       "allow": [
-        "openai-codex/gpt-5.6-terra",
+        "openai-codex/gpt-6.1-terra",
         "openai-codex/gpt-6-luna",
-        "openai-codex/gpt-6.1-sol",
+        "openai-codex/gpt-6.2-sol",
         "openrouter/deepseek/deepseek-v4.1-*"
       ]
     },
@@ -53,16 +53,16 @@
         "thinking": "xhigh"
       },
       "oracle": {
-        "model": "openai-codex/gpt-6.1-sol",
+        "model": "openai-codex/gpt-6.2-sol",
         "thinking": "high"
       },
       "delegate": {
-        "model": "openai-codex/gpt-6.1-sol",
+        "model": "openai-codex/gpt-6.2-sol",
         "thinking": "medium"
       }
     }
   },
   "hideThinkingBlock": false,
   "defaultProvider": "openai-codex",
-  "defaultModel": "gpt-6.1-sol"
+  "defaultModel": "gpt-6.2-sol"
 }
