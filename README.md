@@ -1,9 +1,8 @@
-# My working setup
+# JD's setup
 
-Personal dotfiles managed with [GNU Stow](https://www.gnu.org/software/stow/).
-This is the setup around my coding workflow, not a requirement to install every tool.
+These are my personal dotfiles managed with [GNU Stow](https://www.gnu.org/software/stow/).
 
-## How the system fits together
+## Overview
 
 ### At home: Pi inside Herdr
 
@@ -17,7 +16,7 @@ lives there: prompt and footer telemetry, a shelf of session details, permission
 controls, code navigation, and bounded subagent runs. Herdr gives me the view
 across those sessions rather than replacing Pi's own interface.
 
-The **Card File** mod connects that workspace to the work:
+The **Card File** Herdr mod connects that workspace to the work:
 
 - Pi publishes short session titles through Core, so agent cards describe the
   work instead of just showing terminal names.
@@ -31,16 +30,16 @@ The **Card File** mod connects that workspace to the work:
 
 ### Editing and finding things
 
-[Neovim](nvim/.config/nvim/README.md) remains part of my workflow within Pi.
-The agent doesn't replace the editor. fzf provides fuzzy finding in the shell,
+I use [Neovim](nvim/.config/nvim/README.md) to navigate and edit files in Herdr or other terminal apps.
+fzf provides fuzzy finding in the shell,
 and fzf-lua brings file, buffer, and text search into Neovim. Zsh and Starship
 provide the shell and prompt underneath the agent and editor.
 
 ### At work: Claude Code
 
-[Claude Code](claude/.claude/mods/shellfish/README.md) is my primary agent at work.
-Its shared settings, keybindings, and shellfish mod live here too. Account details
-and work-specific configuration stay local, not in this public repo.
+[Claude Code](claude/.claude/mods/shellfish/README.md) is my primary jobby job agent.
+My standard Claude settings, keybindings, and custom UI mod (shellfish) are in here. Account details
+and work-specific configuration stay local.
 
 ### Shared configuration
 
@@ -54,41 +53,31 @@ they actually read. That separates portable preferences from machine-specific
 overrides. The package docs hold the detailed setup; the tables below are the
 shortcut and installation reference.
 
-### Kept around
-
-Tmux stays available at the repo root, but I don't use it much now.
-[OpenCode and cmux](archive/README.md) are archived, with their configuration and
-setup notes preserved for later. They are not installed by bootstrap.
-
-![Herdr Card File with a staged reading-list project, three agent cards, and Todo checklists.](herdr/docs/assets/cardfile-demo.png)
-
-*Live Herdr App capture with dummy project content and simulated agent states. No private workspace data.*
-
 ## Keyboard Shortcuts
 
 ### Pi
 
 Registered by `pi/.pi/agent/extensions/shelf.ts`. On macOS the terminal must send Option as Alt.
 
-| Shortcut   | Description                                           |
-| ---------- | ----------------------------------------------------- |
-| `Option+s` | Open or close the shelf below the editor (`/shelf`)   |
+| Shortcut   | Description                                         |
+| ---------- | --------------------------------------------------- |
+| `Option+s` | Open or close the shelf below the editor (`/shelf`) |
 
 ### Herdr App
 
 Basic macOS defaults, kept below Pi because most of my customization is in Pi.
 These are upstream defaults, not custom bindings.
 
-| Shortcut | Action |
-| --- | --- |
-| `Cmd+T` | New tab |
-| `Cmd+D` / `Cmd+Shift+D` | Split right / down |
-| `Cmd+Option+Arrow` | Focus neighboring pane |
-| `Cmd+Shift+Enter` | Zoom pane |
-| `Cmd+1…9` | Select tab |
-| `Ctrl+1…9` | Select space |
-| `Cmd+Shift+P` | Command palette |
-| `Ctrl+Shift+L` | Cycle layouts, including Card File |
+| Shortcut                | Action                             |
+| ----------------------- | ---------------------------------- |
+| `Cmd+T`                 | New tab                            |
+| `Cmd+D` / `Cmd+Shift+D` | Split right / down                 |
+| `Cmd+Option+Arrow`      | Focus neighboring pane             |
+| `Cmd+Shift+Enter`       | Zoom pane                          |
+| `Cmd+1…9`               | Select tab                         |
+| `Ctrl+1…9`              | Select space                       |
+| `Cmd+Shift+P`           | Command palette                    |
+| `Ctrl+Shift+L`          | Cycle layouts, including Card File |
 
 [Settings, more shortcuts, and Card File setup](herdr/docs/app.md).
 
@@ -114,79 +103,79 @@ Custom keybindings on top of [LazyVim defaults](https://www.lazyvim.org/keymaps)
 
 Set in `claude/.claude/keybindings.json`. The effort and model keys are answered by the [`shellfish`](claude/.claude/mods/shellfish/README.md) mod and change only the current session.
 
-| Shortcut         | Description                                         |
-| ---------------- | --------------------------------------------------- |
-| `Shift+Tab`      | Cycle effort: low, medium, high, xhigh, max         |
-| `Option+m`       | Cycle permission mode (Claude Code's `Shift+Tab`)   |
-| `Option+.`       | Next model: sonnet, haiku, fable, opus              |
-| `Option+,`       | Previous model                                      |
+| Shortcut    | Description                                       |
+| ----------- | ------------------------------------------------- |
+| `Shift+Tab` | Cycle effort: low, medium, high, xhigh, max       |
+| `Option+m`  | Cycle permission mode (Claude Code's `Shift+Tab`) |
+| `Option+.`  | Next model: sonnet, haiku, fable, opus            |
+| `Option+,`  | Previous model                                    |
 
 ### Tmux (Prefix: `` ` ``)
 
-| Shortcut                 | Description                                      |
-| ------------------------ | ------------------------------------------------ |
-| `` ` ``                  | Tmux prefix (activates command mode)             |
-| `` ` `` `` ` ``          | Send prefix to nested session                    |
-| `F12`                    | Toggle nested-session mode                       |
-| `Prefix` + `h/j/k/l`     | Navigate panes (vim-style)                       |
-| `Prefix` + `H/J/K/L`     | Resize panes (repeatable)                        |
-| `Option+1-9`             | Switch local window 1-9                          |
-| `Option+Shift+1-9`       | Send window switch 1-9 to nested session         |
-| `Option+z`               | Zoom or unzoom pane                              |
-| `Option+d`               | Detach local session                             |
-| `Option+n` / `Option+c`  | New window in current path                       |
-| `Option+w`               | Choose window                                    |
-| `Option+[` / `Option+]`  | Previous or next window                          |
-| `Prefix` + `\|`          | Vertical split                                   |
-| `Prefix` + `-`           | Horizontal split                                 |
-| `Prefix` + `Ctrl+f`      | fzf file preview popup, opens selection in `vim` |
-| `Prefix` + `x`           | Close pane                                       |
-| `Prefix` + `r`           | Reload tmux config                               |
+| Shortcut                | Description                                      |
+| ----------------------- | ------------------------------------------------ |
+| `` ` ``                 | Tmux prefix (activates command mode)             |
+| `` ` `` `` ` ``         | Send prefix to nested session                    |
+| `F12`                   | Toggle nested-session mode                       |
+| `Prefix` + `h/j/k/l`    | Navigate panes (vim-style)                       |
+| `Prefix` + `H/J/K/L`    | Resize panes (repeatable)                        |
+| `Option+1-9`            | Switch local window 1-9                          |
+| `Option+Shift+1-9`      | Send window switch 1-9 to nested session         |
+| `Option+z`              | Zoom or unzoom pane                              |
+| `Option+d`              | Detach local session                             |
+| `Option+n` / `Option+c` | New window in current path                       |
+| `Option+w`              | Choose window                                    |
+| `Option+[` / `Option+]` | Previous or next window                          |
+| `Prefix` + `\|`         | Vertical split                                   |
+| `Prefix` + `-`          | Horizontal split                                 |
+| `Prefix` + `Ctrl+f`     | fzf file preview popup, opens selection in `vim` |
+| `Prefix` + `x`          | Close pane                                       |
+| `Prefix` + `r`          | Reload tmux config                               |
 
 **Copy Mode (vi-style):** Press `Prefix` + `[` to enter, `v` to select, `y` to copy.
 
 ### Herdr TUI (Prefix: `` ` ``)
 
-| Shortcut                     | Description                                   |
-| ---------------------------- | --------------------------------------------- |
-| Backtick twice               | Send a literal backtick to the active pane    |
-| `Prefix` + `c`               | Create a tab                                  |
-| `Prefix` + `1-9`             | Switch tabs                                   |
-| `Prefix` + `h/j/k/l`         | Navigate panes                                |
-| `Prefix` + `Shift+Backslash` | Split right                                   |
-| `Prefix` + `-`               | Split down                                    |
-| `Prefix` + `x`               | Close pane                                    |
-| `Prefix` + `z`               | Zoom or unzoom pane                           |
-| `Prefix` + `[`               | Enter vi-style copy mode                      |
-| `Prefix` + `r`               | Reload Herdr config                           |
-| `Prefix` + `Shift+r`         | Enter resize mode, then use `h/j/k/l`         |
-| `Prefix` + `q`               | Detach while leaving panes running            |
+| Shortcut                     | Description                                |
+| ---------------------------- | ------------------------------------------ |
+| Backtick twice               | Send a literal backtick to the active pane |
+| `Prefix` + `c`               | Create a tab                               |
+| `Prefix` + `1-9`             | Switch tabs                                |
+| `Prefix` + `h/j/k/l`         | Navigate panes                             |
+| `Prefix` + `Shift+Backslash` | Split right                                |
+| `Prefix` + `-`               | Split down                                 |
+| `Prefix` + `x`               | Close pane                                 |
+| `Prefix` + `z`               | Zoom or unzoom pane                        |
+| `Prefix` + `[`               | Enter vi-style copy mode                   |
+| `Prefix` + `r`               | Reload Herdr config                        |
+| `Prefix` + `Shift+r`         | Enter resize mode, then use `h/j/k/l`      |
+| `Prefix` + `q`               | Detach while leaving panes running         |
 
 Use `herdr --remote <host>` to attach to a remote Herdr server over SSH.
 That workflow does not need the tmux F12 nested-session toggle.
 
 ## Packages and repo-local files
 
-| Package                               | Description                                                                                                            |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| [`agents`](agents/README.md)          | AI agent skills ([Agent Skills](https://agentskills.io) standard)                                                      |
-| `bin`                                 | User scripts installed to `~/bin`, including `merge-settings`, the Pi auth wrapper, and Card File's todo and Jira sources |
+| Package                                             | Description                                                                                                                             |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| [`agents`](agents/README.md)                        | AI agent skills ([Agent Skills](https://agentskills.io) standard)                                                                       |
+| `bin`                                               | User scripts installed to `~/bin`, including `merge-settings`, the Pi auth wrapper, and Card File's todo and Jira sources               |
 | [`claude`](claude/.claude/mods/shellfish/README.md) | Claude Code keybindings, shared settings merged by `merge-settings`, skills link, and the `shellfish` mod in a local plugin marketplace |
-| `docs/`                               | Repo documentation and the Typst terminal workflow cheatsheet, not a stow package                                      |
-| `scripts/`                            | Setup helpers (`setup-agent-skills`, `setup-herdr`, `bootstrap`), not a stow package                                   |
-| `todo/`                               | Task workbench (P1-P5 priority index, work records, done map), not a stow package                                       |
-| `fzf`                                 | [fzf](https://github.com/junegunn/fzf) setup (PATH and shell integration)                                              |
-| `ghostty`                             | [Ghostty](https://ghostty.org) terminal (Dracula theme, Nerd Font icons)                                               |
-| `git`                                 | Git config, global gitignore, LFS, [`~/.gitconfig.local`](git/.gitconfig.local.example) for machine-specific overrides |
-| [`herdr`](herdr/README.md) | Herdr App, Card File mod, Core backend, and legacy TUI configuration |
-| `lint`                                | Markdown lint rules (`.markdownlint.jsonc`)                                                                            |
-| [`nvim`](nvim/.config/nvim/README.md) | Neovim (LazyVim, fzf-lua, tokyonight)                                                                                  |
-| [`pgcli`](pgcli/README.md)            | [pgcli](https://www.pgcli.com/) PostgreSQL CLI (auto-completion, keyring, env var connection)                          |
-| [`pi`](pi/README.md)                  | [Pi](https://pi.dev/) coding agent (extensions, Catppuccin theme, work routing, MCP servers)                       |
-| `starship`                            | [Starship](https://starship.rs/) prompt with Nerd Font icons                                                           |
-| `tmux`                                | Tmux (backtick prefix, vim-style navigation, nested session support)                                                   |
-| `zed`                                 | [Zed](https://zed.dev/) editor settings merged by `merge-settings`                                                     |
-| [`zsh`](zsh/ALIASES_AND_FUNCTIONS.md) | Zsh (aliases, functions, `extract`, `cdf`, gcloud SDK)                                                                 |
+| `docs/`                                             | Repo documentation and the Typst terminal workflow cheatsheet, not a stow package                                                       |
+| `scripts/`                                          | Setup helpers (`setup-agent-skills`, `setup-herdr`, `bootstrap`), not a stow package                                                    |
+| `todo/`                                             | Task workbench (P1-P5 priority index, work records, done map), not a stow package                                                       |
+| `fzf`                                               | [fzf](https://github.com/junegunn/fzf) setup (PATH and shell integration)                                                               |
+| `ghostty`                                           | [Ghostty](https://ghostty.org) terminal (Dracula theme, Nerd Font icons)                                                                |
+| `git`                                               | Git config, global gitignore, LFS, [`~/.gitconfig.local`](git/.gitconfig.local.example) for machine-specific overrides                  |
+| [`herdr`](herdr/README.md)                          | Herdr App, Card File mod, Core backend, and legacy TUI configuration                                                                    |
+| `lint`                                              | Markdown lint rules (`.markdownlint.jsonc`)                                                                                             |
+| [`nvim`](nvim/.config/nvim/README.md)               | Neovim (LazyVim, fzf-lua, tokyonight)                                                                                                   |
+| [`pgcli`](pgcli/README.md)                          | [pgcli](https://www.pgcli.com/) PostgreSQL CLI (auto-completion, keyring, env var connection)                                           |
+| [`pi`](pi/README.md)                                | [Pi](https://pi.dev/) coding agent (extensions, Catppuccin theme, work routing, MCP servers)                                            |
+| `starship`                                          | [Starship](https://starship.rs/) prompt with Nerd Font icons                                                                            |
+| `tmux`                                              | Tmux (backtick prefix, vim-style navigation, nested session support)                                                                    |
+| `zed`                                               | [Zed](https://zed.dev/) editor settings merged by `merge-settings`                                                                      |
+| [`zsh`](zsh/ALIASES_AND_FUNCTIONS.md)               | Zsh (aliases, functions, `extract`, `cdf`, gcloud SDK)                                                                                  |
 
 ## Installation
 
