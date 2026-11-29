@@ -197,6 +197,26 @@ Pi packages have full system access. `pi-subagents` launches child Pi processes
 that inherit the parent environment and user permissions. The package limits
 below control cost and fan-out, not operating-system access.
 
+### Choosing between Pi and Herdr
+
+At kickoff, look for one slice that can progress without waiting for the
+coordinator or another worker. If there is no independent slice, keep the work
+in the current session. Proposing a route does not authorize launching workers.
+
+- **Native Pi subagent:** A bounded scout, independent review, or other job whose
+  result should return automatically to the parent. Use `/subagents-fleet` to
+  inspect or steer it.
+- **Visible Herdr App tab or pane:** Work the user wants to watch, steer, or take
+  over. Start interactive Pi and ask the worker to report back when done or
+  blocked. It is a peer session, not a managed child in FleetView.
+- **Unattached Herdr Core terminal:** A command or worker that does not need to
+  be visible. Plain `hc run --bg` does not place the terminal in the App.
+
+For visible work, use the `herdr` skill to verify App/Core versus the legacy
+TUI and choose the right launch surface. Keep one coordinator and use separate
+worktrees for concurrent writers. The coordinator owns integration and
+validation. This routing does not change the two-reviewer policy below.
+
 ### Model routing
 
 | Role | Model | Thinking | Intended use |

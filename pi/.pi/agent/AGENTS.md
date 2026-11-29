@@ -75,17 +75,34 @@ The task index points to durable work records. When a handoff is actually prepar
 
 If usage is unavailable immediately after compaction, treat capacity as unknown. Do not infer that the context is empty, and do not stop solely because telemetry is unavailable.
 
-## Subagent Orchestration
+## Delegation and Subagent Orchestration
 
-Keep the parent session as the sole orchestrator. Do not let child agents launch
-additional agents unless the user explicitly approves a bounded exception.
+When planning a substantial kickoff or discussing parallel work, surface these
+options if there is a slice that can progress independently:
 
-Use the persistent FleetView and automatic completion or attention notices for
-progress. Do not call subagent `status` or `list` automatically while work is
-active. A status call is appropriate only when the user asks, a completion is
-required at the next dependency barrier and automatic delivery did not arrive,
-or an attention or recovery signal requires inspection. Manual
-`/subagents-fleet` inspection remains available at any time.
+- Prefer a visible Herdr App tab or pane with interactive Pi for work the user
+  may want to watch, steer, or take over. It is a peer session, not a FleetView
+  child. Read the `herdr` skill before launching and make visibility explicit;
+  a plain `hc run --bg` does not put a terminal in the App.
+- Prefer a native Pi subagent for a bounded scout, independent review, or other
+  task whose result should return to the parent automatically. Work directly if
+  there is no useful independent slice.
+
+Recommend a route and say why if the user has not chosen one. Do not launch
+workers without authorization from the user or applicable project instructions.
+Start with one independent worker and add another only if it can make progress
+without waiting on the first. Give each worker a defined scope, expected checks,
+and a way to report results or blockers to the coordinator. Keep the parent as
+sole coordinator and integrator, and use separate worktrees for concurrent
+writers. Do not let workers launch additional agents unless the user explicitly
+approves a bounded exception.
+
+For native children, use the persistent FleetView and automatic completion or
+attention notices for progress. Do not call subagent `status` or `list`
+automatically while work is active. A status call is appropriate only when the
+user asks, a completion is required at the next dependency barrier and automatic
+delivery did not arrive, or an attention or recovery signal requires inspection.
+Manual `/subagents-fleet` inspection remains available at any time.
 
 After a substantial implementation, launch two fresh reviewers in parallel with
 distinct scopes:
