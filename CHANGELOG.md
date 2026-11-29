@@ -38,6 +38,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Changed
 
+- Update Pi's Codex subscription routes to GPT-6.2 Sol and Astra and GPT-6.1 Terra, including the default and Sol subagent assignments. Keep GPT-6 Luna, thinking levels, and non-OpenAI routes unchanged.
 - Consolidate Herdr App, Core, and legacy TUI configuration into the `herdr` Stow package. Unstow `herdr-app` and `herdr-core` before updating an existing checkout, then restow `herdr` with `--no-folding`; home-directory config paths stay the same.
 - Preserve OpenCode and cmux under `archive/` with restore instructions, and exclude them from bootstrap and the default install lists.
 - Explain how Pi, Herdr Card File, Neovim, fzf, and shared settings fit together in the README, with Claude Code as the primary work agent. Add live Pi and Herdr screenshots with staged demo content.
