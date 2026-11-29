@@ -17,6 +17,7 @@
   - [x] Keep interpreters, execution wrappers, package managers, network tools, and complex shell syntax behind prompts
   - [x] Require every command in a chain to be covered by static safety or session allow rules
   - [x] Add separate read-only Git and all Git session scopes
+  - [ ] Smoke test the stowed Git gate after `/reload`: in default mode, verify bare and Homebrew Git status do not prompt and deny a Git write at its prompt
   - [x] Add helper-level regression tests for command analysis and rule coverage
   - [x] Sync Pi README and reference documentation
   - [x] Default CWD write and edit operations to allow, while retaining delete-like and permission-changing safeguards

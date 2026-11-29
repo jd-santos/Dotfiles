@@ -489,7 +489,9 @@ function hasPromptOnlyArguments(part: string): boolean {
 }
 
 function gitSubcommandIndex(words: string[]): number | undefined {
-	if (!words[0] || !isGitExecutable(words[0])) return undefined;
+	// Recognize the standard Homebrew path for inspection, not for the all-Git scope.
+	if (!isGitExecutable(words[0]) && words[0] !== "/opt/homebrew/bin/git")
+		return undefined;
 	const optionsWithValues = new Set([
 		"-C",
 		"-c",

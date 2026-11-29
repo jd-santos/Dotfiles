@@ -149,6 +149,8 @@ Normal tool permissions, secret protection, review requirements, and Git deliver
 
 ### Permission model
 
+For local Git inspection, use `git` from `PATH`, with `git -C <worktree>` when needed. Run inspection in separate Bash calls from commands that change Git state or contact a remote. If `git` fails, report the error before switching binaries.
+
 The `permission-gate` extension controls tool access:
 
 - **Default**: writes and edits inside the working directory auto-allow. Changes outside it and bash commands not on the inspection allowlist prompt for confirmation. Sensitive file access is always blocked.

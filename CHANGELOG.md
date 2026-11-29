@@ -84,6 +84,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Fixed
 
+- Let Pi run read-only checks through the standard Homebrew Git path without an approval prompt. Git writes and remote operations keep their existing approval rules.
 - Require one-time Pi approval for hard Git resets, non-dry-run clean, force/lease pushes, and remote deletion or mirror pushes, even under YOLO or an all-Git session rule. Block mutating Bash commands in read-only mode before offering approval. Keep `sed` inspection print-only and block explicit system authentication-store paths.
 - Distinguish Herdr App/Core terminal detection from the legacy TUI flag in repository agent guidance.
 

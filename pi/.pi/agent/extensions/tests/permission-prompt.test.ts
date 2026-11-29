@@ -266,11 +266,19 @@ test("system inspection does not prompt in default, YOLO, or readonly modes", as
 	for (const mode of [undefined, "yolo", "readonly"]) {
 		const h = harness();
 		if (mode) await h.command(mode);
-		for (const command of ["ls /opt/homebrew/lib", "git -C /private/tmp/example status", "git -C /usr/lib diff --stat"]) {
+		for (const command of ["ls /opt/homebrew/lib", "git -C /private/tmp/example status", "git -C /usr/lib diff --stat",
+			"/opt/homebrew/bin/git status --short", "/opt/homebrew/bin/git -C /opt/tool diff --stat"]) {
 			assert.equal(await h.call(command), undefined);
 		}
 		assert.equal(h.screens.length, 0);
 	}
+});
+
+test("Homebrew Git writes still prompt in default mode, even when chained with inspection", async () => {
+	const h = harness();
+	h.customKeys.push(["d"]);
+	assert.equal((await h.call("/opt/homebrew/bin/git status && /opt/homebrew/bin/git add demo.txt")).block, true);
+	assert.equal(h.screens.length, 1);
 });
 
 test("destructive Git cannot bypass an all-Git session scope or headless execution", async () => {

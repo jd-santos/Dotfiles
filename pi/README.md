@@ -69,7 +69,7 @@ Catppuccin Mocha is the default. Latte, Frappé, Macchiato, Dracula, and the qui
 
 *Recreation with an example command. The second panel shows More options → Allow for this session. Icons and spacing vary by terminal.*
 
-The default isn't “ask before everything.” Writes and edits inside the working directory and recognized inspection commands can run without a prompt. Changes outside that directory, unrecognized commands, and risky operations need attention.
+The default isn't “ask before everything.” Writes and edits inside the working directory and recognized inspection commands can run without a prompt. That includes plain Git status and diff checks using either system or Homebrew Git. Pi's shared instructions keep inspection separate from Git changes and remote operations, so the checks don't get pulled into an approval prompt.
 
 At a TUI permission prompt, `a` allows once, `y` enables YOLO for this session, `d` denies once, and `m` opens More options. Selecting YOLO is the confirmation, with no second dialog. `v` toggles the full bash command and `n` adds a note. Arrow keys and Enter also work, with Allow once selected by default; Esc denies once. These hotkeys apply only while the permission prompt is open.
 

@@ -218,6 +218,8 @@ test("recognizes read-only Git commands and global options", () => {
 		"/usr/bin/git status --short",
 		"git -C repo diff --stat",
 		"/usr/bin/git -C repo diff --stat",
+		"/opt/homebrew/bin/git status --short",
+		"/opt/homebrew/bin/git -C repo diff --stat",
 		"git merge-base main HEAD",
 		"git check-ignore file",
 		"git remote -v",
@@ -232,6 +234,10 @@ test("recognizes read-only Git commands and global options", () => {
 		"git add file",
 		"/usr/bin/git add file",
 		"/tmp/git status --short",
+		"/opt/homebrew/custom/git status --short",
+		"/opt/homebrew/bin/git add file",
+		"/opt/homebrew/bin/git fetch",
+		"/opt/homebrew/bin/git diff --output=patch.txt",
 		"git commit -m message",
 		"git push",
 		"git config user.name value",
@@ -371,6 +377,7 @@ test("allows protected system inspection but retains mutation and sensitive-dire
 	for (const command of [
 		"ls /opt/homebrew/lib", "git -C /private/tmp/example status",
 		"git -C /opt/tool diff --stat", "find /usr/lib -name example",
+		"/opt/homebrew/bin/git -C /opt/tool diff --stat",
 		"rg example /Applications", "cd /usr && ls", "ls /opt && node tests.js",
 	]) {
 		assert.equal(highDangerBashReason(analyzeBashCommand(command).parts, cwd), undefined, command);
@@ -474,6 +481,11 @@ test("requires every command part to be covered", () => {
 		areBashPartsCovered(["/tmp/git push origin main"], [gitAll]),
 		false,
 	);
+	const inspection = "/opt/homebrew/bin/git diff --stat";
+	const mutation = "/opt/homebrew/bin/git add file";
+	assert.equal(isSafeCommandPart(inspection), true);
+	assert.equal(areBashPartsCovered([inspection], [gitAll]), true);
+	assert.equal(areBashPartsCovered([inspection, mutation], [gitAll]), false);
 	assert.equal(
 		areBashPartsCovered(["git add file", "rg todo ."], [gitAll]),
 		true,
