@@ -237,7 +237,7 @@ test("notes on denial are returned as the blocking reason", async () => {
 test("high-risk prompts cannot enable YOLO or session rules, even when YOLO is active", async () => {
 	const h = harness();
 	await h.command("yolo");
-	for (const command of ["rm demo.txt", "chmod 755 demo.sh", "ssh example.invalid", "touch /etc/demo",
+	for (const command of ["rm demo.txt", "chmod 755 demo.sh", "ssh example.invalid",
 		"git reset --hard", "git clean -fd", "git push --force", "git push --force-with-lease",
 		"git push origin +HEAD:main", "git push --mirror"]) {
 		h.customKeys.push(["y", "m", "d"]);
@@ -311,9 +311,10 @@ test("wrapped destructive Git still requires one-time approval under YOLO", asyn
 test("mutating sed cannot qualify as protected-path or readonly inspection", async () => {
 	const h = harness();
 	const command = "sed -n 'w /private/tmp/gate-output' /etc/hosts";
-	await h.command("yolo");
 	h.customKeys.push(["d"]);
 	assert.equal((await h.call(command)).block, true);
+	await h.command("yolo");
+	assert.equal(await h.call(command), undefined);
 	await h.command("readonly");
 	assert.match((await h.call(command)).reason, /Read-only mode/);
 	assert.equal(await h.call("sed -n '1,20p' /etc/hosts"), undefined);
@@ -354,19 +355,38 @@ test("readonly blocks destructive commands before any confirmation", async () =>
 	assert.equal(h.screens.length, 0);
 });
 
-test("YOLO recognizes session-created scratch directories, not arbitrary temp output", async (t) => {
+test("YOLO skips generic Bash path prompts without changing high-risk checks", async () => {
+	const h = harness();
+	const commands = ["touch /opt/example", "hc run --bg --cwd /private/tmp/example 'npm test'", "hc exec --cwd /private/tmp/example pwd"];
+	for (const command of commands) {
+		h.customKeys.push(["d"]);
+		assert.equal((await h.call(command)).block, true, command);
+	}
+	await h.command("yolo");
+	for (const command of commands) assert.equal(await h.call(command), undefined, command);
+	assert.equal(h.screens.length, commands.length);
+	for (const command of ["rm /opt/example", "ssh host pwd", "git -C /opt/example reset --hard", "chmod 600 /opt/example"]) {
+		h.customKeys.push(["d"]);
+		assert.equal((await h.call(command)).block, true, command);
+		assert.match(plain(h.screens.at(-1) ?? []), /One-time approval only/);
+	}
+	h.customKeys.push(["d"], ["d"]);
+	assert.equal((await h.write("/opt/example")).block, true);
+	assert.equal((await h.edit("/opt/example")).block, true);
+});
+
+test("YOLO recognizes session-created scratch directories for direct writes and edits", async (t) => {
 	const root = realpathSync(mkdtempSync(join(tmpdir(), "pi-gate-hook-test-")));
 	t.after(() => rmSync(root, { recursive: true, force: true }));
 	const h = harness();
 	await h.command("yolo");
 	h.result("mktemp -d", root + "\n");
-	assert.equal(await h.call(`touch ${root}/new.txt`), undefined);
 	assert.equal(await h.write(`${root}/new/deep/file.txt`), undefined);
 	assert.equal(await h.edit(`${root}/new/deep/file.txt`), undefined);
 	assert.equal(h.screens.length, 0);
 	// Existing and new targets under a symlink out of scratch remain protected.
 	symlinkSync("/etc", join(root, "escape"));
-	for (const operation of [() => h.write(`${root}/escape/example`), () => h.call(`touch ${root}/escape/example`)]) {
+	for (const operation of [() => h.write(`${root}/escape/example`), () => h.edit(`${root}/escape/example`)]) {
 		h.customKeys.push(["d"]);
 		assert.equal((await operation()).block, true);
 	}

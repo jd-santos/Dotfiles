@@ -18,6 +18,7 @@
   - [x] Require every command in a chain to be covered by static safety or session allow rules
   - [x] Add separate read-only Git and all Git session scopes
   - [ ] Smoke test the stowed Git gate after `/reload`: in default mode, verify bare and Homebrew Git status do not prompt and deny a Git write at its prompt
+  - [ ] After `/reload`, verify local Herdr `run` and `exec` with a system-path `--cwd` no longer prompt in YOLO, while direct protected edits and high-risk commands still do
   - [x] Add helper-level regression tests for command analysis and rule coverage
   - [x] Sync Pi README and reference documentation
   - [x] Default CWD write and edit operations to allow, while retaining delete-like and permission-changing safeguards
