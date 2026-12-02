@@ -728,7 +728,7 @@ function destructiveGitReason(words: string[]): string | undefined {
 export function highDangerBashReason(
 	parts: string[],
 	cwd: string,
-	temporaryDirectories: readonly string[] = [],
+	{ yolo = false }: { yolo?: boolean } = {},
 ): string | undefined {
 	const commandTokens = parts.flatMap((part) => {
 		const command = extractCommandPattern(part);
@@ -775,8 +775,7 @@ export function highDangerBashReason(
 			.find((path) => {
 				if (path === undefined || !isProtectedPath(path, cwd)) return false;
 				if (isSensitiveDirectory(path, cwd)) return true;
-				return !inspection && !temporaryDirectories.some((directory) =>
-					isPathInTemporaryDirectory(path, cwd, directory));
+				return !yolo && !inspection;
 			});
 		if (protectedPath) {
 			return `${protectedPath} is a protected system path`;
@@ -1103,7 +1102,7 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("before_agent_start", (event) => {
 		if (!yolo) return;
-		return { systemPrompt: `${event.systemPrompt}\nPermission gate: YOLO permits ordinary operations. For scratch work, use a standalone mktemp -d Bash call; its successful output registers a session-owned temporary directory. Protected system mutations and destructive Git still require one-time approval.` };
+		return { systemPrompt: `${event.systemPrompt}\nPermission gate: YOLO permits ordinary Bash operations even with system-path arguments. Sensitive paths and high-risk commands still have safeguards. For direct writes and edits in protected temporary directories, use a standalone mktemp -d Bash call to register scratch space.` };
 	});
 
 	// Only standalone mktemp -d results establish session-owned scratch roots.
@@ -1787,8 +1786,7 @@ export default function (pi: ExtensionAPI) {
 			if (readonly && !allSafe) {
 				return { block: true, reason: "Read-only mode is active. Only read commands are allowed." };
 			}
-			const highDangerReason = highDangerBashReason(parts, ctx.cwd,
-				yolo ? [...temporaryDirectories] : []);
+			const highDangerReason = highDangerBashReason(parts, ctx.cwd, { yolo });
 			if (highDangerReason) {
 				const result = await confirmHighRisk(
 					ctx,

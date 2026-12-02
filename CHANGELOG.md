@@ -38,6 +38,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Changed
 
+- In Pi's YOLO mode, a system path in a Bash argument no longer triggers approval by itself. Local Herdr jobs can use a system-path working directory without stopping. Direct protected edits and recognized high-risk commands still require approval.
 - Have Pi recommend visible Herdr sessions for work you may want to steer and native subagents for bounded jobs that report back automatically.
 - Update Pi's Codex subscription routes to GPT-6.2 Sol and Astra and GPT-6.1 Terra, including the default and Sol subagent assignments. Keep GPT-6 Luna, thinking levels, and non-OpenAI routes unchanged.
 - Consolidate Herdr App, Core, and legacy TUI configuration into the `herdr` Stow package. Unstow `herdr-app` and `herdr-core` before updating an existing checkout, then restow `herdr` with `--no-folding`; home-directory config paths stay the same.

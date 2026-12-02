@@ -446,10 +446,6 @@ test("bounds temporary scope across new paths, traversal, symlinks, and root rep
 	assert.equal(isPathInTemporaryDirectory(`${root}/escape/../new`, root, root), false);
 	symlinkSync(join(outside, "missing"), join(root, "dangling"));
 	assert.equal(isPathInTemporaryDirectory(join(root, "dangling/file"), root, root), false);
-	const command = `touch ${root}/file`;
-	assert.equal(highDangerBashReason(analyzeBashCommand(command).parts, root, [root]), undefined);
-	assert.match(highDangerBashReason(["touch /etc/example"], root, [root]) ?? "", /protected/);
-	assert.match(highDangerBashReason([`rm ${root}/file`], root, [root]) ?? "", /rm/);
 	renameSync(root, root + "-old");
 	symlinkSync(outside, root);
 	assert.equal(isPathInTemporaryDirectory(join(root, "new"), root, root), false);

@@ -82,9 +82,9 @@ More options keeps narrower session allow/block rules available, with just the r
 | `/rules` | Show session rules |
 | `/reset-rules` | Clear rules and return to default mode |
 
-Recognized inspection can reference system directories without a prompt, including `ls /opt/homebrew/lib` and `git -C /private/tmp/example status`. In YOLO, a successful standalone `mktemp -d` call registers a session-owned scratch directory where ordinary writes and edits also avoid protected-path prompts. Other temporary paths aren't automatically trusted; scratch scope rejects symlink escapes and resets with `/reset-rules` or a fresh extension instance.
+Recognized inspection can reference system directories without a prompt, including `ls /opt/homebrew/lib` and `git -C /private/tmp/example status`. In YOLO, a system path in a Bash argument does not by itself trigger approval. Direct `write` and `edit` calls still check protected paths; a successful standalone `mktemp -d` call registers a session-owned scratch directory for those tools. Other temporary paths aren't automatically trusted; scratch scope rejects symlink escapes and resets with `/reset-rules` or a fresh extension instance.
 
-Sensitive bash reads stay blocked. System mutations, deletion, permission changes, and remote execution still need one-time confirmation, even in YOLO. So do `git reset --hard`, non-dry-run `git clean`, force pushes (including `--force-with-lease` and `+` refspecs), and remote deletion or mirror pushes. Normal pushes remain ordinary operations. Permission prompts can also trigger a desktop notification where supported.
+Sensitive Bash reads stay blocked. The gate still asks for one-time confirmation for recognized high-risk commands, including deletion, permission changes, and direct `ssh`, `scp`, and `sftp` calls. So do `git reset --hard`, non-dry-run `git clean`, force pushes (including `--force-with-lease` and `+` refspecs), and remote deletion or mirror pushes. Normal pushes remain ordinary operations. Permission prompts can also trigger a desktop notification where supported.
 
 This is a consent layer, **not a sandbox**. Extensions and child Pi processes run with my user permissions. The shell scanner isn't a complete parser. [Rules, command handling, and notification support](docs/reference.md#permission-gate)
 
