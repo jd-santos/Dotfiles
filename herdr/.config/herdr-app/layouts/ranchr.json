@@ -42,6 +42,12 @@
         {
           "id": "sidebar-lists",
           "type": "column",
+          "divider": {
+            "width": 2,
+            "color": "input",
+            "hover": "muted",
+            "active": "muted"
+          },
           "children": [
             {
               "id": "cf-spaces",
@@ -109,21 +115,7 @@
               },
               "window_drag": true,
               "content": {
-                "mod": "tabs"
-              }
-            },
-            {
-              "id": "tabs-todo",
-              "type": "block",
-              "size": {
-                "px": 160
-              },
-              "window_drag": true,
-              "content": {
-                "mod": "ranchr",
-                "props": {
-                  "column": "tab-button"
-                }
+                "mod": "ranchr-tabs"
               }
             }
           ]

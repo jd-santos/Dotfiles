@@ -40,6 +40,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Changed
 
+- Group Ranchr's Files, Changes, Todo, and Board actions apart from the scrolling tabs. Show those actions as icons with hover labels, and make the Spaces/Agents divider easier to see and grab.
 - Rename the Card File mod, layout, theme, and source helpers to Ranchr. See the [upgrade steps](herdr/docs/app.md#ranchr-layout) for local config and custom sources.
 - Keep Pi's conversation titles in Herdr App after Pi exits. A replacement session publishes its own title or clears the old one if it has none.
 - Filter Ranchr spaces by machine and show connection warnings in the machine picker. Spaces are grouped when multiple machines are selected. Drag spaces to reorder them within a machine; **Agents → All** groups agents by space and follows that same order.

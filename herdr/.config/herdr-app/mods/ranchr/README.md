@@ -8,9 +8,12 @@ terminals.
 
 The `ranchr` layout uses it, with the `ranchr` theme. Switch with
 `ctrl-shift-l` or `herdr-app do layout.switch '{"name":"ranchr"}'`. Open the
-panel from **Files**, **Changes** or **Todo** in the tab bar. The Todo and Board
-buttons are a separate `ranchr` block after Herdr's tab bar, so the shipped
-tab bar stays unmodified and keeps getting updates.
+panel from **Files**, **Changes** or **Todo** in the tab bar. A divider separates
+the scrolling tabs from those actions and **Board**. Hover over an icon to see
+its label. Drag the divider between **Spaces** and **Agents** to resize the lists.
+
+`ranchr-tabs` adapts the [Herdr App v0.1.20 tab bar](https://github.com/herdrdev/herdr-app/blob/v0.1.20/defaults/mods/tabs/main.js).
+It affects only layouts that use it. See the [Apache-2.0 license](../../../../docs/licenses/herdr-app-LICENSE).
 
 ## Spaces and machines
 

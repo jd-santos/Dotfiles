@@ -39,6 +39,10 @@
 
 ## P4: Low
 
+- [ ] Improve Ranchr separators
+  - [x] Group tab actions and strengthen the Spaces/Agents divider
+  - [ ] Verify in Herdr with a crowded tab strip and a narrow window
+
 - [ ] Read Pi replies and local Markdown links in Herdr App [context: small]
   - [x] Add `/read [path]` and a proportional-font Markdown pane with a Ranchr link handler
   - [x] Verify `/read` and `/read README.md` in live Herdr App; pass four Pi tests and the installed mod check
