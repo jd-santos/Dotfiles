@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Offline tests for cardfile-jira's markdown and Jira document (ADF) converters.
+# Offline tests for Ranchr's Jira source settings and Markdown converters.
 set -euo pipefail
 
-script="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/cardfile-jira"
+script="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/ranchr-jira"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 md='# Plan
@@ -53,4 +53,29 @@ jq -e '.markdown == "hi@Sam\n\n*(attachment)*\n\n> note"' <<<"$out" >/dev/null |
 # Bad keys are refused before any settings or network.
 if "$script" show nope 2>/dev/null; then fail "accepted a bad key"; fi
 
-echo "cardfile-jira: ok"
+PYTHONDONTWRITEBYTECODE=1 python3 - "$script" <<'PY'
+import json
+import os
+from pathlib import Path
+import runpy
+import sys
+import tempfile
+
+class OfflineJira:
+    def search(self, query, fields, limit):
+        assert "project = DEMO" in query, query
+        return [], False
+
+with tempfile.TemporaryDirectory() as folder:
+    os.environ.update(HERDR_APP_HOME=folder, RANCHR_SOURCE="demo", RANCHR_VIEW="team")
+    root = Path(folder)
+    base = {"site": "example.atlassian.net", "email": "demo@example.com", "token": "env:UNUSED", "project": "OLD"}
+    (root / "ranchr.json").write_text(json.dumps({"boards": [{"id": "demo", "jira": base}]}))
+    (root / "ranchr.local.json").write_text(json.dumps({"boards": [{"id": "demo", "jira": {"project": "DEMO"}}]}))
+    source = runpy.run_path(sys.argv[1])
+    config = source["settings"]()
+    assert config == {**base, "project": "DEMO"}, config
+    assert source["board"](config, OfflineJira())["view"] == "team"
+PY
+
+echo "ranchr-jira: ok"

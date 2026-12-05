@@ -16,17 +16,17 @@ lives there: prompt and footer telemetry, a shelf of session details, permission
 controls, code navigation, and bounded subagent runs. Herdr gives me the view
 across those sessions rather than replacing Pi's own interface.
 
-The **Card File** Herdr mod connects that workspace to the work:
+The **Ranchr** Herdr mod connects that workspace to the work:
 
 - Pi publishes short session titles through Core, so agent cards describe the
   work instead of just showing terminal names.
 - Cards show which agents are running or need attention; the board groups them
   into lanes for a wider view.
 - Files, Changes, and Todo sit beside the terminal. The Todo source reads the
-  shown repository's `todo/TODO.md` through `~/bin/cardfile-todo`, including
+  shown repository's `todo/TODO.md` through `~/bin/ranchr-todo`, including
   inline checklists and links to larger work records.
 
-[Card File setup and source contracts](herdr/.config/herdr-app/mods/cardfile/README.md).
+[Ranchr setup and source contracts](herdr/.config/herdr-app/mods/ranchr/README.md).
 
 ### Editing and finding things
 
@@ -77,9 +77,9 @@ These are upstream defaults, not custom bindings.
 | `Cmd+1…9`               | Select tab                         |
 | `Ctrl+1…9`              | Select space                       |
 | `Cmd+Shift+P`           | Command palette                    |
-| `Ctrl+Shift+L`          | Cycle layouts, including Card File |
+| `Ctrl+Shift+L`          | Cycle layouts, including Ranchr |
 
-[Settings, more shortcuts, and Card File setup](herdr/docs/app.md).
+[Settings, more shortcuts, and Ranchr setup](herdr/docs/app.md).
 
 ### Neovim (Leader: `Space`)
 
@@ -159,7 +159,7 @@ That workflow does not need the tmux F12 nested-session toggle.
 | Package                                             | Description                                                                                                                             |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | [`agents`](agents/README.md)                        | AI agent skills ([Agent Skills](https://agentskills.io) standard)                                                                       |
-| `bin`                                               | User scripts installed to `~/bin`, including `merge-settings`, the Pi auth wrapper, and Card File's todo and Jira sources               |
+| `bin`                                               | User scripts installed to `~/bin`, including `merge-settings`, the Pi auth wrapper, and Ranchr's todo and Jira sources               |
 | [`claude`](claude/.claude/mods/shellfish/README.md) | Claude Code keybindings, shared settings merged by `merge-settings`, skills link, and the `shellfish` mod in a local plugin marketplace |
 | `docs/`                                             | Repo documentation and the Typst terminal workflow cheatsheet, not a stow package                                                       |
 | `scripts/`                                          | Setup helpers (`setup-agent-skills`, `setup-herdr`, `bootstrap`), not a stow package                                                    |
@@ -167,7 +167,7 @@ That workflow does not need the tmux F12 nested-session toggle.
 | `fzf`                                               | [fzf](https://github.com/junegunn/fzf) setup (PATH and shell integration)                                                               |
 | `ghostty`                                           | [Ghostty](https://ghostty.org) terminal (Dracula theme, Nerd Font icons)                                                                |
 | `git`                                               | Git config, global gitignore, LFS, [`~/.gitconfig.local`](git/.gitconfig.local.example) for machine-specific overrides                  |
-| [`herdr`](herdr/README.md)                          | Herdr App, Card File mod, Core backend, and legacy TUI configuration                                                                    |
+| [`herdr`](herdr/README.md)                          | Herdr App, Ranchr mod, Core backend, and legacy TUI configuration                                                                    |
 | `lint`                                              | Markdown lint rules (`.markdownlint.jsonc`)                                                                                             |
 | [`nvim`](nvim/.config/nvim/README.md)               | Neovim (LazyVim, fzf-lua, tokyonight)                                                                                                   |
 | [`pgcli`](pgcli/README.md)                          | [pgcli](https://www.pgcli.com/) PostgreSQL CLI (auto-completion, keyring, env var connection)                                           |

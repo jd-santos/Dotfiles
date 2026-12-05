@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Print the open items in this repo's todo/TODO.md as Card File cards (JSON).
+"""Print the open items in this repo's todo/TODO.md as Ranchr cards (JSON).
 
-Run from inside a repository; Herdr's Card File runs it in the shown space's folder.
+Run from inside a repository; Herdr's Ranchr runs it in the shown space's folder.
 Reads the P1-P5 index that the todo-manager skill keeps:
 
     ## P2: High
@@ -138,7 +138,7 @@ def card(item, rel):
 
 
 def main():
-    start = os.environ.get("CARDFILE_FOLDER") or os.getcwd()
+    start = os.environ.get("RANCHR_FOLDER") or os.getcwd()
     root = repo_root(start)
     if not root:
         print(json.dumps({"cards": [], "empty": "Not in a git repository."}))
@@ -156,6 +156,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception as e:  # The card file shows the last line of stderr.
-        print(f"cardfile-todo: {e}", file=sys.stderr)
+    except Exception as e:  # The Ranchr shows the last line of stderr.
+        print(f"ranchr-todo: {e}", file=sys.stderr)
         sys.exit(1)

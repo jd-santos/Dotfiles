@@ -87,3 +87,4 @@ zed/.config/zed/settings.local.json
 herdr/.config/herdr-app/mods/*/jsconfig.json
 herdr/.config/herdr-app/mods/*/*.d.ts
 herdr/.config/herdr-app/cardfile.local.json
+herdr/.config/herdr-app/ranchr.local.json

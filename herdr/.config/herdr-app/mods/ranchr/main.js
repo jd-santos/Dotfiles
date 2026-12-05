@@ -1,4 +1,4 @@
-// Card file: spaces stacked over agent cards in the sidebar, plugin cards (todo,
+// Ranchr: spaces stacked over agent cards in the sidebar, plugin cards (todo,
 // Jira, ...) in a side panel next to Files and Changes, and a board of agents by lane.
 // One mod in several roles, chosen by props: { column: "spaces" | "agents" | "todo" |
 // "panel-tabs" | "tab-button" | "board" }, and { view: card } for the dialog that opens a
@@ -21,7 +21,7 @@ async function readJson(name) {
   }
 }
 
-// cardfile.json is shared (stowed); cardfile.local.json is this machine's. A local source
+// ranchr.json is shared (stowed); ranchr.local.json is this machine's. A local source
 // with the same id changes that source's fields, and `"enabled": false` turns it off.
 function mergeById(base, local) {
   const byId = new Map();
@@ -32,8 +32,8 @@ function mergeById(base, local) {
 }
 
 async function loadConfig() {
-  const base = await readJson("cardfile.json");
-  const local = await readJson("cardfile.local.json");
+  const base = await readJson("ranchr.json");
+  const local = await readJson("ranchr.local.json");
   return {
     agent: local.agent ?? base.agent ?? ["claude"],
     sources: mergeById(base.sources, local.sources),
@@ -56,6 +56,7 @@ const TONES = new Set(["blocked", "working", "done", "idle", "accent", "muted", 
 // column of one-line rows. Lanes show in config order, on the board and in the sidebar. `icon` names an SVG in this folder that marks
 // the lane's cards; on a "finished" lane, `<icon>-unseen` marks a turn you haven't seen.
 
+// Keep these label names so calls on existing terminals survive the rename.
 const LANE_LABEL = "cardfile.lane";
 const TURN_LABEL = "cardfile.turn";
 const AUTO = new Set(["working", "blocked", "new", "finished"]);
@@ -153,7 +154,7 @@ function cleanCard(c, i) {
 // returns what it printed as JSON. Throws with a one-line reason when it fails.
 async function runProgram(src, ctx, extra = [], env = []) {
   const [cmd, ...args] = src.run.map(expand);
-  const vars = [`CARDFILE_SOURCE=${src.id}`, `CARDFILE_SPACE=${ctx.space ?? ""}`, `CARDFILE_FOLDER=${ctx.folder ?? ""}`, ...env];
+  const vars = [`RANCHR_SOURCE=${src.id}`, `RANCHR_SPACE=${ctx.space ?? ""}`, `RANCHR_FOLDER=${ctx.folder ?? ""}`, ...env];
   const r = await exec("env", [...vars, cmd, ...args, ...extra], {
     cwd: ctx.folder || home(),
     timeout: Math.min(Math.max(src.timeout ?? 20, 1), 120) * 1000,
@@ -182,12 +183,12 @@ async function runSource(src, ctx) {
 
 // ── Board sources: programs that print lanes and cards, and move cards ──────────
 // `run` printing { title?, empty?, lanes, views?, view?, cards }, `run moves <card>` printing
-// { lanes: [ids] }, and `run move <card> <lane>`. CARDFILE_VIEW carries the chosen view.
+// { lanes: [ids] }, and `run move <card> <lane>`. RANCHR_VIEW carries the chosen view.
 
 const str = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 async function runBoard(src, ctx, view) {
-  const out = await runProgram(src, ctx, [], [`CARDFILE_VIEW=${view ?? ""}`]);
+  const out = await runProgram(src, ctx, [], [`RANCHR_VIEW=${view ?? ""}`]);
   if (!out || !Array.isArray(out.lanes) || !Array.isArray(out.cards)) throw new Error('JSON needs "lanes" and "cards" lists');
   const lanes = [];
   for (const l of out.lanes) {
@@ -212,11 +213,11 @@ const ICONS = "mods/workspace-chrome";
 // Adds alpha to a #rrggbb color; a color that already has alpha stays as it is.
 const fade = (c, a) => (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) ? c + a : c);
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
-const SCOPE_KEY = "cardfile.scope";
-const BOARD_KEY = "cardfile.board-opened"; // when the board was last opened
-const SOURCE_KEY = "cardfile.board-source"; // "agents" or a board source's id
-const viewKey = (id) => `cardfile.board-view.${id}`;
-const DETAIL_KEY = "cardfile.board-detail"; // { src, id }: the card open in the board's drawer
+const SCOPE_KEY = "ranchr.scope";
+const BOARD_KEY = "ranchr.board-opened"; // when the board was last opened
+const SOURCE_KEY = "ranchr.board-source"; // "agents" or a board source's id
+const viewKey = (id) => `ranchr.board-view.${id}`;
+const DETAIL_KEY = "ranchr.board-detail"; // { src, id }: the card open in the board's drawer
 const PANELS = [
   { id: "files", label: "Files" },
   { id: "changes", label: "Changes" },
@@ -296,7 +297,7 @@ function statusMark(t, status) {
   return null;
 }
 
-export default class CardFile extends View {
+export default class Ranchr extends View {
   init(_p, cx) {
     const p = props() ?? {};
     this.role = p.view ? "view" : p.ticket ? "ticket" : p.call ? "call"
@@ -399,7 +400,7 @@ export default class CardFile extends View {
 
   openCard(card) {
     if (card.markdown || card.file) {
-      openOverlay({ mod: "cardfile", kind: "dialog", width: 680, height: 600, props: { view: card } });
+      openOverlay({ mod: "ranchr", kind: "dialog", width: 680, height: 600, props: { view: card } });
     } else if (card.url) {
       exec("open", [card.url]);
     }
@@ -445,7 +446,7 @@ export default class CardFile extends View {
   // seen, outlined for one you have. Otherwise the agent's status.
   callMark(t, lane, a) {
     const tone = lane.tone ? t[lane.tone] ?? t.accent : t.muted;
-    const glyph = (name) => svg(`mods/cardfile/${name}.svg`).size(13).flex_none().text_color(tone);
+    const glyph = (name) => svg(`mods/ranchr/${name}.svg`).size(13).flex_none().text_color(tone);
     if (!isMine(lane)) {
       const finished = a.status === "idle" || a.status === "done";
       if (lane.icon && finished && lane.auto.includes("finished")) return glyph(a.status === "done" ? `${lane.icon}-unseen` : lane.icon);
@@ -461,7 +462,7 @@ export default class CardFile extends View {
   // Opens the small menu of calls at the pointer: your lanes, and Reopen when it's in one.
   openCall(a, lane) {
     const items = this.config.lanes.filter(isMine).length + (isMine(lane) ? 1 : 0);
-    openOverlay({ mod: "cardfile", kind: "popup", width: 190, height: 40 + 31 * items, props: { call: { address: a.address, lane: lane.id } } });
+    openOverlay({ mod: "ranchr", kind: "popup", width: 190, height: 40 + 31 * items, props: { call: { address: a.address, lane: lane.id } } });
   }
 
   // `opts` (the board): { lane, onClick, foot: extra footer items }.
@@ -530,7 +531,7 @@ export default class CardFile extends View {
       .child(glyph ?? div().size(14).flex_none())
       .child(div().flex_1().child(label));
     const items = lanes.filter(isMine).map((l) => item(l.id,
-      /^[\w-]+$/.test(l.icon ?? "") ? svg(`mods/cardfile/${l.icon}.svg`).size(14).flex_none().text_color(l.tone ? t[l.tone] ?? t.muted : t.muted) : null,
+      /^[\w-]+$/.test(l.icon ?? "") ? svg(`mods/ranchr/${l.icon}.svg`).size(14).flex_none().text_color(l.tone ? t[l.tone] ?? t.muted : t.muted) : null,
       l.label, l.id === laneId, pick(l.id)));
     if (current && isMine(current)) items.push(item("reopen", null, "Reopen", false, pick(null)));
     return v_flex().w_full().p(5).bg(t.popover).text_size(12.8)
@@ -719,7 +720,7 @@ export default class CardFile extends View {
     }
     for (const e of this.config.errors) rows.push(this.note(t, e, t.blocked));
     if (!this.configAt) rows.push(this.note(t, "Loading…"));
-    else if (!this.config.sources.length && !this.config.errors.length) rows.push(this.note(t, "No card sources. List them in cardfile.json."));
+    else if (!this.config.sources.length && !this.config.errors.length) rows.push(this.note(t, "No card sources. List them in ranchr.json."));
 
     return v_flex()
       .id("root")
@@ -748,7 +749,7 @@ export default class CardFile extends View {
     const board = boardShown();
     return h_flex().size_full().pr(10).gap(4).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .child(button("tab-todo", openPanel() === "todo", `${ICONS}/circle-check.svg`, "Todo", () => showPanel("todo")))
-      .child(button("tab-board", board, "mods/cardfile/kanban.svg", "Board", () => {
+      .child(button("tab-board", board, "mods/ranchr/kanban.svg", "Board", () => {
         if (!board) setShared(BOARD_KEY, Date.now());
         showBoard(!board);
       }));
@@ -1085,7 +1086,7 @@ export default class CardFile extends View {
   // Opens the card as a tab of its own, in the terminals' place (so the board steps aside).
   popOut(src, c) {
     showBoard(false);
-    run("tab.new", { name: clip(c.tag ?? c.title, 24), mod: "cardfile", props: { ticket: { source: src.id, id: c.id, title: c.title, tag: c.tag } } });
+    run("tab.new", { name: clip(c.tag ?? c.title, 24), mod: "ranchr", props: { ticket: { source: src.id, id: c.id, title: c.title, tag: c.tag } } });
   }
 
   // The card's header, fields, moves and markdown. `c` is what's known before `show` answers.
@@ -1107,7 +1108,7 @@ export default class CardFile extends View {
       .child(div().flex_1().min_w(0).truncate().text_color(r?.error ? t.blocked : t.dim)
         .child(r?.loading ? "Loading…" : r?.error ? `Couldn't load: ${r.error}` : ""))
       .child(iconButton(`tv-reload-${id}`, "↻", "Refresh", (cx) => this.fetchDetail(src, c.id, cx, true)))
-      .when(Boolean(card.url), (el) => el.child(iconButton(`tv-url-${id}`, "mods/cardfile/globe.svg", "Open in the browser", () => exec("open", [card.url]))))
+      .when(Boolean(card.url), (el) => el.child(iconButton(`tv-url-${id}`, "mods/ranchr/globe.svg", "Open in the browser", () => exec("open", [card.url]))))
       .when(drawer, (el) => el
         .child(iconButton(`tv-tab-${id}`, "↗", "Open as a tab", () => this.popOut(src, card)))
         .child(iconButton(`tv-close-${id}`, "×", "Close", (cx) => { this.stopEditing(); setShared(DETAIL_KEY, null); cx.notify(); })));
@@ -1223,7 +1224,7 @@ export default class CardFile extends View {
     return v_flex().id(`lane-${l.id}`).w(width).flex_none().h_full().min_h(0)
       .rounded(8).bg(t.chrome).border(1).border_color(t.border)
       .child(h_flex().px(10).h(34).flex_none().gap(7).items_center()
-        .child(/^[\w-]+$/.test(l.icon ?? "") ? svg(`mods/cardfile/${l.icon}.svg`).size(12).flex_none().text_color(tone) : div().size(7).flex_none().rounded(4).bg(tone))
+        .child(/^[\w-]+$/.test(l.icon ?? "") ? svg(`mods/ranchr/${l.icon}.svg`).size(12).flex_none().text_color(tone) : div().size(7).flex_none().rounded(4).bg(tone))
         .child(div().flex_1().min_w(0).truncate().text_size(12).font_medium().text_color(t.foreground).child(l.label))
         .child(div().flex_none().text_size(11).text_color(t.dim).child(String(items.length))))
       .when(Boolean(note), (el) => el.child(div().px(10).pb(6).flex_none().truncate().text_size(10.5).text_color(t.dim).child(note)))
@@ -1364,7 +1365,7 @@ export default class CardFile extends View {
       .border_color(t.border)
       // The board's header, in the pane header's style.
       .child(h_flex().h(30).flex_none().pl(12).pr(6).gap(10).items_center().text_size(12).border_b(1).border_color(t.border)
-        .child(svg("mods/cardfile/kanban.svg").size(14).flex_none().text_color(t.dim))
+        .child(svg("mods/ranchr/kanban.svg").size(14).flex_none().text_color(t.dim))
         .child(boards.length
           ? this.toggle(t, "bsrc", [{ id: "agents", label: "Agents" }, ...boards.map((s) => ({ id: s.id, label: s.label ?? s.id }))], src?.id ?? "agents", pick)
           : div().flex_none().font_medium().text_color(t.foreground).child("Board"))
@@ -1412,7 +1413,7 @@ export default class CardFile extends View {
     const src = this.config.boards.find((b) => b.id === this.ticket.source);
     return v_flex().id("root").size_full().min_h(0).bg(t.background)
       .child(src ? this.ticketView(t, src, this.ticket, { drawer: false })
-        : this.note(t, this.loaded ? `No board source "${this.ticket.source}" in cardfile.json.` : "Loading…"))
+        : this.note(t, this.loaded ? `No board source "${this.ticket.source}" in ranchr.json.` : "Loading…"))
       .when(Boolean(this.error), (el) => el.child(div().px(16).pb(8).text_size(12).text_color(t.blocked).child(this.error)));
   }
 

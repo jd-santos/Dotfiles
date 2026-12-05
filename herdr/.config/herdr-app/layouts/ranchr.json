@@ -51,7 +51,7 @@
               },
               "min": 90,
               "content": {
-                "mod": "cardfile",
+                "mod": "ranchr",
                 "props": {
                   "column": "spaces"
                 }
@@ -65,7 +65,7 @@
               },
               "min": 120,
               "content": {
-                "mod": "cardfile",
+                "mod": "ranchr",
                 "props": {
                   "column": "agents"
                 }
@@ -120,7 +120,7 @@
               },
               "window_drag": true,
               "content": {
-                "mod": "cardfile",
+                "mod": "ranchr",
                 "props": {
                   "column": "tab-button"
                 }
@@ -172,7 +172,7 @@
                   "id": "board",
                   "type": "block",
                   "content": {
-                    "mod": "cardfile",
+                    "mod": "ranchr",
                     "props": {
                       "column": "board"
                     }
@@ -197,7 +197,7 @@
                     "px": 30
                   },
                   "content": {
-                    "mod": "cardfile",
+                    "mod": "ranchr",
                     "props": {
                       "column": "panel-tabs"
                     }
@@ -226,7 +226,7 @@
                       "id": "todo",
                       "type": "block",
                       "content": {
-                        "mod": "cardfile",
+                        "mod": "ranchr",
                         "props": {
                           "column": "todo"
                         }
@@ -260,5 +260,5 @@
       ]
     }
   ],
-  "theme": "cardfile"
+  "theme": "ranchr"
 }

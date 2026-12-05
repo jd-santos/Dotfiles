@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-const source = readFileSync(new URL("../../herdr/.config/herdr-app/mods/cardfile/main.js", import.meta.url), "utf8");
+const source = readFileSync(new URL("../../herdr/.config/herdr-app/mods/ranchr/main.js", import.meta.url), "utf8");
 function element() {
   const state = { nodes: [], props: {} };
   const proxy = new Proxy(state, { get(target, key) {
@@ -16,8 +16,8 @@ function element() {
   return proxy;
 }
 const overlays = [], opened = [];
-const { CardFile, cleanCard } = vm.runInNewContext(
-  source.replace(/^import .*;\n/gm, "").replace("export default class CardFile", "class CardFile") + "\n({ CardFile, cleanCard });",
+const { Ranchr, cleanCard } = vm.runInNewContext(
+  `${source.replace(/^import .*;\n/gm, "").replace("export default class Ranchr", "class Ranchr")}\n({ Ranchr, cleanCard });`,
   { View: class {}, div: element, h_flex: element, v_flex: element,
     openOverlay: (options) => overlays.push(options), exec: (...args) => opened.push(args),
     TextView: { markdown: (_id, text) => element().child(text) } },
@@ -27,7 +27,7 @@ const raw = { title: "A long title that should remain fully readable", markdown:
 function all(node) { return node && typeof node === "object" ? [node, ...(node.nodes ?? []).flatMap(all)] : []; }
 
 test("Todo card keeps full title, enables footer wrapping and retains URL action with inline details", () => {
-  const mod = new CardFile();
+  const mod = new Ranchr();
   mod.card = (_theme, options) => options;
   const card = mod.pluginCard(theme, { id: "todo" }, cleanCard(raw, 0));
   assert.equal(card.wrapFoot, true);
@@ -42,7 +42,7 @@ test("Todo card keeps full title, enables footer wrapping and retains URL action
 });
 
 test("Details renders complete inline body and explicit child record and URL actions", () => {
-  const mod = new CardFile();
+  const mod = new Ranchr();
   mod.initView(cleanCard(raw, 0), { spawn() { assert.fail("Inline details must not read a file"); } });
   const nodes = all(mod.renderView(theme));
   assert.ok(nodes.some((node) => node.nodes.includes(raw.markdown)));
@@ -53,7 +53,7 @@ test("Details renders complete inline body and explicit child record and URL act
 });
 
 test("Legacy URL-only and file cards keep their original opening behavior", () => {
-  const mod = new CardFile();
+  const mod = new Ranchr();
   mod.openCard({ title: "URL", url: raw.url });
   assert.equal(opened.at(-1)[0], "open");
   assert.equal(opened.at(-1)[1][0], raw.url);

@@ -4,7 +4,7 @@
  * Herdr bridge.
  *
  * Publishes the conversation short title as a Core terminal label for Herdr
- * App's Card File, or pane metadata for the legacy Herdr TUI. Lifecycle reports
+ * App's Ranchr, or pane metadata for the legacy Herdr TUI. Lifecycle reports
  * and the terminal's own title are left alone.
  *
  * The generated `herdr-agent-state.ts` integration is Herdr-managed and is

@@ -36,14 +36,14 @@ metadata, but the value is tracked on the agent record and rendered per agent.
 Focused change [context: medium]. Keep the legacy TUI transport intact. In a
 Core terminal, publish the generated short title through a namespaced terminal
 label. Keep the last title through idle time and Pi exit; ignore expiry fields
-already present in old labels. Card File reads that value instead of Pi's generic
+already present in old labels. Ranchr reads that value instead of Pi's generic
 terminal title. Keep the larger logo, location and turn information.
 
 - [x] Publish stored, generated and manual titles to the calling Core terminal
 - [x] Clear on `/summary clear` or when a replacement session has no title; serialize writes
-- [x] Use the summary title across Card File's sidebar, board and compact rows
+- [x] Use the summary title across Ranchr's sidebar, board and compact rows
 - [x] Test transport, ordering, clearing, title retention and non-Pi fallbacks
-- [x] Sync Pi and Card File documentation and run correctness/design reviews
+- [x] Sync Pi and Ranchr documentation and run correctness/design reviews
 - [ ] Reload Pi and visually verify a generated title in Herdr App
 
 ## Work
@@ -61,8 +61,8 @@ terminal title. Keep the larger logo, location and turn information.
 
 ## App validation
 
-- 26 focused tests passed: `node --test pi/.pi/agent/extensions/tests/herdr-title.test.ts pi/.pi/agent/extensions/tests/herdr-bridge.test.ts bin/tests/cardfile-agent-title.test.mjs`.
-- `herdr-app check herdr/.config/herdr-app/mods/cardfile` and `git diff --check` passed. Card File still has existing strict-JavaScript diagnostics.
+- 26 focused tests passed: `node --test pi/.pi/agent/extensions/tests/herdr-title.test.ts pi/.pi/agent/extensions/tests/herdr-bridge.test.ts bin/tests/ranchr-agent-title.test.mjs`.
+- `herdr-app check herdr/.config/herdr-app/mods/ranchr` and `git diff --check` passed. Ranchr still has existing strict-JavaScript diagnostics.
 - Both reviewers found no blockers. The follow-up covers replacement of a title-bearing session by a titleless one in the same terminal and removes a stale parameter comment.
 - Existing Stow paths resolve to the edited Pi source. Run `/reload` in each running Pi session to restore its stored short title. No new summary-model call is required. Live rendering has not been verified.
 

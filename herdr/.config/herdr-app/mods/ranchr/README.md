@@ -1,4 +1,4 @@
-# Card File
+# Ranchr
 
 Herdr App's sidebar and side panel, redone as index cards. The sidebar stacks
 spaces over agent cards. The side panel, right of the terminals, holds
@@ -6,10 +6,10 @@ spaces over agent cards. The side panel, right of the terminals, holds
 sources (plugins). **Board** shows your agents in lanes, in place of the
 terminals.
 
-The `cardfile` layout uses it, with the `cardfile` theme. Switch with
-`ctrl-shift-l` or `herdr-app do layout.switch '{"name":"cardfile"}'`. Open the
+The `ranchr` layout uses it, with the `ranchr` theme. Switch with
+`ctrl-shift-l` or `herdr-app do layout.switch '{"name":"ranchr"}'`. Open the
 panel from **Files**, **Changes** or **Todo** in the tab bar. The Todo and Board
-buttons are a separate `cardfile` block after Herdr's tab bar, so the shipped
+buttons are a separate `ranchr` block after Herdr's tab bar, so the shipped
 tab bar stays unmodified and keeps getting updates.
 
 ## Spaces and machines
@@ -99,8 +99,8 @@ giving it more work means it isn't done anymore. Only "blocked" beats your
 call, because the agent can't go on without you. A `sticky` lane keeps its
 agents even after a new turn.
 
-The lanes are `board` in `cardfile.json`, in board order. A `board` in
-`cardfile.local.json` replaces the whole list.
+The lanes are `board` in `ranchr.json`, in board order. A `board` in
+`ranchr.local.json` replaces the whole list.
 
 ```json
 "board": [
@@ -156,7 +156,7 @@ With the turn recorded, Done lapses if someone gives you more work.
 ### Board sources
 
 A board source fills the board from a program instead of your agents, such as an
-issue tracker. List it under `boards`, usually in `cardfile.local.json`. The
+issue tracker. List it under `boards`, usually in `ranchr.local.json`. The
 board's header then switches between **Agents** and each source.
 
 ```json
@@ -177,7 +177,7 @@ A lane is `{ "id", "label", "tone", "note" }`, where `note` is a short line unde
 its name. A card takes the card source fields plus `lane`, its lane's id, and
 `meta`, a short footer line. Cards show `tag` in the footer. With `views`, such
 as `[{ "id": "mine", "label": "Mine" }, { "id": "team", "label": "Team" }]`, the
-header gets a switch, and the program gets the chosen view as `CARDFILE_VIEW`.
+header gets a switch, and the program gets the chosen view as `RANCHR_VIEW`.
 
 **Move** asks `moves` first and offers only those lanes, so the program can
 apply its own workflow rules. After a move the board refreshes.
@@ -217,8 +217,8 @@ Python, or anything that calls an API.
 
 ### Where sources are listed
 
-- `~/.config/herdr-app/cardfile.json` is shared and stowed from this repo.
-- `~/.config/herdr-app/cardfile.local.json` is for this machine only and is not
+- `~/.config/herdr-app/ranchr.json` is shared and stowed from this repo.
+- `~/.config/herdr-app/ranchr.local.json` is for this machine only and is not
   in the repo. Put sources that name work systems here.
 
 A local source with the same `id` changes that source's fields, and
@@ -230,7 +230,7 @@ The config is reread every 30 seconds. The board's lanes are in the same file
 {
   "agent": ["claude"],
   "sources": [
-    { "id": "todo", "label": "Todo", "run": ["~/bin/cardfile-todo"], "where": "space", "every": 60 }
+    { "id": "todo", "label": "Todo", "run": ["~/bin/ranchr-todo"], "where": "space", "every": 60 }
   ]
 }
 ```
@@ -247,8 +247,8 @@ The config is reread every 30 seconds. The board's lanes are in the same file
 
 ### What the program gets
 
-It runs in that folder with `CARDFILE_SOURCE`, `CARDFILE_SPACE` (the space's
-name) and `CARDFILE_FOLDER` set. It runs on this computer, even for a space on
+It runs in that folder with `RANCHR_SOURCE`, `RANCHR_SPACE` (the space's
+name) and `RANCHR_FOLDER` set. It runs on this computer, even for a space on
 another machine.
 
 ### What the program prints
@@ -290,7 +290,7 @@ Only `cards`, and `title` in each card, are required.
 | `url` | Clicking opens this link only when there is no `markdown` or `file`. Otherwise **Link** opens it from the card or details. |
 | `task` | Adds **Start agent**, which opens a tab in the shown space running `agent` with this as its first message. |
 
-`cardfile-todo` includes the whole inline item, with nested checkboxes, completed
+`ranchr-todo` includes the whole inline item, with nested checkboxes, completed
 steps and supporting notes. It supplies explicit work-record actions for Markdown
 links on the parent or its children, resolved relative to the TODO index. The
 preview still shows only the next open step and progress. This view does not edit
@@ -301,17 +301,17 @@ last line of its error output above them.
 
 ## Jira board
 
-`cardfile-jira` (from the `bin` package) is a board source for Jira Cloud. It
+`ranchr-jira` (from the `bin` package) is a board source for Jira Cloud. It
 calls Jira's REST API directly as you, so you can browse, move, comment on and
 edit issues from the board. It needs Python 3.9 or later and nothing else.
 
-Put its settings in the board's entry in `cardfile.local.json`, under `jira`,
+Put its settings in the board's entry in `ranchr.local.json`, under `jira`,
 because they name your site, your account and your project:
 
 ```json
 {
   "boards": [{
-    "id": "jira", "label": "Jira", "run": ["~/bin/cardfile-jira"], "timeout": 60,
+    "id": "jira", "label": "Jira", "run": ["~/bin/ranchr-jira"], "timeout": 60,
     "jira": {
       "site": "example.atlassian.net",
       "email": "you@example.com",
@@ -353,16 +353,16 @@ format. Mentions, panels, images, checklists and some other formatting can't be
 written back, so the drawer warns before a description save that would flatten
 them.
 
-`cardfile-jira md-to-adf` and `cardfile-jira adf-to-md` run the converters on
-standard input, with no network. `bin/tests/cardfile-jira.test.sh` tests them.
+`ranchr-jira md-to-adf` and `ranchr-jira adf-to-md` run the converters on
+standard input, with no network. `bin/tests/ranchr-jira.test.sh` tests them.
 
 ## Editing
 
 Herdr does not see edits made through the Stow symlink, so it keeps running the
 old version. After editing `main.js` in the repo, touch the link
-(`touch -h ~/.config/herdr-app/mods/cardfile/main.js`). If that is not enough,
+(`touch -h ~/.config/herdr-app/mods/ranchr/main.js`). If that is not enough,
 switch layouts away and back. Check the mod with
-`herdr-app check ~/.config/herdr-app/mods/cardfile`.
+`herdr-app check ~/.config/herdr-app/mods/ranchr`.
 
 The mod is a single file on purpose: Herdr refuses `import "./x.js"` when the
 file resolves outside the mod folder, which every Stow link does.
