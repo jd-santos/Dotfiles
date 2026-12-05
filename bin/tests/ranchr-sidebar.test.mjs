@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-const source = readFileSync(new URL("../../herdr/.config/herdr-app/mods/cardfile/main.js", import.meta.url), "utf8");
+const source = readFileSync(new URL("../../herdr/.config/herdr-app/mods/ranchr/main.js", import.meta.url), "utf8");
 function element() {
   const state = { nodes: [], props: {} };
   const proxy = new Proxy(state, { get(target, key) {
@@ -20,8 +20,8 @@ function setup({ scope = "all", spaces = [], machines = [], agents = [] } = {}) 
   const called = [];
   let order;
   let notified = 0;
-  const CardFile = vm.runInNewContext(
-    source.replace(/^import .*;\n/gm, "").replace("export default class CardFile", "class CardFile") + "\nCardFile;",
+  const Ranchr = vm.runInNewContext(
+    `${source.replace(/^import .*;\n/gm, "").replace("export default class Ranchr", "class Ranchr")}\nRanchr;`,
     { View: class {}, div: element, h_flex: element, v_flex: element, svg: element,
       Button: { new: (id) => element().id(id) }, Checkbox: { new: (id) => element().id(id) },
       Popover: { new: (id) => element().id(id) },
@@ -29,7 +29,7 @@ function setup({ scope = "all", spaces = [], machines = [], agents = [] } = {}) 
       shared: () => scope, setAgentOrder: (next) => { order = Array.from(next); },
       run: (name, args) => called.push([name, { ...args }]) },
   );
-  const mod = new CardFile();
+  const mod = new Ranchr();
   mod.folded = new Set();
   const running = { auto: ["working"] }, blocked = { auto: ["blocked"] };
   mod.config = { lanes: [blocked, running] };

@@ -79,25 +79,34 @@ A layout's own look and saved theme-picker choice can override settings. Existin
 layout choices are not reset by installing this package. Layouts, mods and themes
 remain ordinary Stow-managed files; runtime state does not go through the merger.
 
-## Card File layout
+## Ranchr layout
 
-`layouts/cardfile.json` is the shipped main layout redone as index cards. The
+Ranchr was previously called Card File. After updating, restow the `herdr` and
+`bin` packages with `stow --no-folding -R herdr bin`, then select `ranchr`
+with `ctrl-shift-l` or `herdr-app do layout.switch '{"name":"ranchr"}'`.
+If you have `cardfile.local.json`, rename it to `ranchr.local.json` and update
+its helper commands to `ranchr-todo` or `ranchr-jira`. Update custom source
+scripts that read `CARDFILE_*` variables to use `RANCHR_*`. In personal
+layouts, change `"mod": "cardfile"` and `"theme": "cardfile"` to use `ranchr`.
+Existing Parked and Done assignments keep working.
+
+`layouts/ranchr.json` is the shipped main layout redone as index cards. The
 sidebar stacks spaces over agent cards, and the side panel to the right of the
 terminals has Files, Changes and Todo as tabs. Switch to it with
 `ctrl-shift-l`. **Board** in the tab bar swaps the terminals for a board of
 agents in lanes by your call on each: Needs you and Review fill themselves,
 Parked and Done are yours, and running agents sit in a narrow strip. The
-`cardfile` mod draws the sidebar, the panel tabs, Todo and the board, and
-`themes/cardfile.json` gives it warm
+`ranchr` mod draws the sidebar, the panel tabs, Todo and the board, and
+`themes/ranchr.json` gives it warm
 grays with a blush accent. Todo cards come from small programs listed in
-`cardfile.json`; the shared list runs
-`~/bin/cardfile-todo` (from the `bin` package), which reads the shown repo's
-`todo/TODO.md`. See the [mod's README](../.config/herdr-app/mods/cardfile/README.md)
+`ranchr.json`; the shared list runs
+`~/bin/ranchr-todo` (from the `bin` package), which reads the shown repo's
+`todo/TODO.md`. See the [mod's README](../.config/herdr-app/mods/ranchr/README.md)
 for the card and board source contracts. Todo titles wrap; **Details** shows the
 full inline checklist and notes, with **Open work item** links for parent and
-child work records. **Work item** opens the parent record directly. `~/bin/cardfile-jira` puts a Jira
+child work records. **Work item** opens the parent record directly. `~/bin/ranchr-jira` puts a Jira
 Cloud project on the board; its settings go in the untracked
-`cardfile.local.json`.
+`ranchr.local.json`.
 
 ## Markdown reader
 
@@ -106,7 +115,7 @@ whole-directory link. Herdr's module loader rejects individual module symlinks
 that point outside the mod directory, so Stow skips this mod. Run `/reload` in
 Pi, then use `/read` or `/read path/to/file.md`.
 
-In Card File, Cmd-click (Ctrl-click on Linux) a recognized local Markdown link
+In Ranchr, Cmd-click (Ctrl-click on Linux) a recognized local Markdown link
 in a terminal to open a reader pane beside it. To enable the handler on another
 personal layout, include `"markdown-reader"` in its root `link_handlers` list.
 For more detail, see [Pi's reader reference](../../pi/docs/reference.md#herdr-markdown-reader).

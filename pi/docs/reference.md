@@ -247,7 +247,7 @@ Initial limits:
 - Fresh child context by default
 - At most 3 parallel tasks
 - At most 6 logical child launches per run tree
-- At most 20 child launches per parent session
+- No cumulative child launch limit per parent session (`maxSubagentSpawnsPerSession: 0`)
 - At most 2 active top-level background runs per parent session
 - Delegation limited to one child level with `maxSubagentDepth: 1`; children cannot launch further agents
 - Persistent FleetView below the editor, with compact main-chat rendering
@@ -557,7 +557,7 @@ Pi, with proportional prose and native Markdown formatting. `/read README.md`
 opens a file instead. Paths can be absolute, relative to Pi's working directory,
 `~/`-relative, or local `file://` URIs. Spaces don't need shell quoting.
 
-In the Card File layout, Command-click (Ctrl-click on Linux) a recognized local
+In the Ranchr layout, Command-click (Ctrl-click on Linux) a recognized local
 `.md` or `.markdown` link in the terminal to open the same reader. For reliable
 clicks, write Markdown links with absolute `file://` destinations and encode
 spaces as `%20`. Pi asks the assistant to use this form in Herdr sessions.
@@ -611,11 +611,11 @@ Publishes the generated conversation short title independently of Pi's generic t
 
 ### Herdr App / Core
 
-Inside an interactive Pi session with `HC_TERMINAL_ID`, the bridge runs `hc label <terminal> pi.title=<JSON>` without a shell. The JSON holds `title` with no expiry. It leaves lifecycle reports and the terminal title alone. Card File uses this label for full cards and compact rows, with a 20px logo on full cards. It also reads titles from older labels regardless of their former expiry. Missing or invalid titles show **Awaiting summary**, not `Pi - …`.
+Inside an interactive Pi session with `HC_TERMINAL_ID`, the bridge runs `hc label <terminal> pi.title=<JSON>` without a shell. The JSON holds `title` with no expiry. It leaves lifecycle reports and the terminal title alone. Ranchr uses this label for full cards and compact rows, with a 20px logo on full cards. It also reads titles from older labels regardless of their former expiry. Missing or invalid titles show **Awaiting summary**, not `Pi - …`.
 
 Stored titles are restored on startup, resume and `/reload`. Generated and manual summary updates publish immediately through `conversation-summary:updated`, even if the session name did not change. The last title stays on the terminal when Pi exits. A new or resumed Pi session replaces the label with its own stored title or clears it if it has none. `/summary clear` removes it, and `/tree` refreshes it from the active branch. A transport failure warns once per session without interrupting Pi.
 
-After updating the extension, run `/reload` in each already-running Pi session. The summary model does not need to run again for stored titles. Print, JSON and RPC children do not publish, even if they inherit the terminal ID. Remote sessions publish through their own machine's `hc`; Card File reads the labels delivered with that terminal.
+After updating the extension, run `/reload` in each already-running Pi session. The summary model does not need to run again for stored titles. Print, JSON and RPC children do not publish, even if they inherit the terminal ID. Remote sessions publish through their own machine's `hc`; Ranchr reads the labels delivered with that terminal.
 
 ### Legacy Herdr TUI
 
@@ -999,7 +999,7 @@ skill returns the intended text with the PR link.
 ## README visuals
 
 The README includes a live demo capture, [`assets/pi-demo.png`](assets/pi-demo.png),
-cropped from the Herdr Card File screenshot. It uses Pi 1.6.1 with the tracked
+cropped from the Ranchr screenshot. It uses Pi 1.6.1 with the tracked
 prompt, footer, and shelf extensions. Project content and test results are
 staged, not evidence of real work; provider-usage lookups and MCP are disabled.
 The Herdr capture uses dummy Todo entries and simulated agent states in an

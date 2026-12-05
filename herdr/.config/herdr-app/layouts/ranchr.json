@@ -42,6 +42,12 @@
         {
           "id": "sidebar-lists",
           "type": "column",
+          "divider": {
+            "width": 2,
+            "color": "input",
+            "hover": "muted",
+            "active": "muted"
+          },
           "children": [
             {
               "id": "cf-spaces",
@@ -51,7 +57,7 @@
               },
               "min": 90,
               "content": {
-                "mod": "cardfile",
+                "mod": "ranchr",
                 "props": {
                   "column": "spaces"
                 }
@@ -65,7 +71,7 @@
               },
               "min": 120,
               "content": {
-                "mod": "cardfile",
+                "mod": "ranchr",
                 "props": {
                   "column": "agents"
                 }
@@ -109,21 +115,7 @@
               },
               "window_drag": true,
               "content": {
-                "mod": "tabs"
-              }
-            },
-            {
-              "id": "tabs-todo",
-              "type": "block",
-              "size": {
-                "px": 160
-              },
-              "window_drag": true,
-              "content": {
-                "mod": "cardfile",
-                "props": {
-                  "column": "tab-button"
-                }
+                "mod": "ranchr-tabs"
               }
             }
           ]
@@ -172,7 +164,7 @@
                   "id": "board",
                   "type": "block",
                   "content": {
-                    "mod": "cardfile",
+                    "mod": "ranchr",
                     "props": {
                       "column": "board"
                     }
@@ -197,7 +189,7 @@
                     "px": 30
                   },
                   "content": {
-                    "mod": "cardfile",
+                    "mod": "ranchr",
                     "props": {
                       "column": "panel-tabs"
                     }
@@ -226,7 +218,7 @@
                       "id": "todo",
                       "type": "block",
                       "content": {
-                        "mod": "cardfile",
+                        "mod": "ranchr",
                         "props": {
                           "column": "todo"
                         }
@@ -260,5 +252,5 @@
       ]
     }
   ],
-  "theme": "cardfile"
+  "theme": "ranchr"
 }

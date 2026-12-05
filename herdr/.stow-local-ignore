@@ -30,6 +30,9 @@ _darcs
 # Herdr App writes live settings; only the base belongs in Stow.
 (^|/)\.config/herdr-app/settings(\.local)?\.json$
 
+# Ranchr's private board configuration stays machine-local, including the old filename.
+(^|/)\.config/herdr-app/(cardfile|ranchr)\.local\.json$
+
 # The module loader rejects file symlinks outside the mod root. Install this mod as a directory link instead.
 (^|/)\.config/herdr-app/mods/markdown-reader$
 

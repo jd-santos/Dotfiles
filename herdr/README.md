@@ -3,12 +3,12 @@
 One Stow package covers the desktop app, persistent Core backend, and legacy
 TUI. Each still uses its own configuration directory under `~/.config/`.
 
-- [App setup, Card File, and macOS shortcuts](docs/app.md)
+- [App setup, Ranchr, and macOS shortcuts](docs/app.md)
 - [Core configuration](docs/core.md)
-- [Card File mod](.config/herdr-app/mods/cardfile/README.md)
+- [Ranchr mod](.config/herdr-app/mods/ranchr/README.md)
 - Legacy TUI: `.config/herdr/config.toml` and `herdr-setup.toml`
 
-![Card File showing demo agent cards and a Todo panel with inline checklist progress.](docs/assets/cardfile-demo.png)
+![Ranchr showing demo agent cards and a Todo panel with inline checklist progress.](docs/assets/ranchr-demo.png)
 
 *Herdr App 0.1.18 and Pi 1.6.1 in an isolated demo session. Project text,
 test results, and agent states are staged examples, not validation evidence.*

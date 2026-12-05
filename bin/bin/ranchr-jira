@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""A Jira Cloud board source for Herdr App's Card File (see its README for the contract).
+"""A Jira Cloud board source for Herdr App's Ranchr (see its README for the contract).
 
-    cardfile-jira                   print the board: lanes, views and cards
-    cardfile-jira show KEY          print one issue: fields, moves' lane names and markdown
-    cardfile-jira moves KEY         print the lanes the issue can move to now
-    cardfile-jira move KEY LANE     move it there
-    cardfile-jira comment KEY TEXT  post a comment (markdown) as you
-    cardfile-jira title KEY TEXT    change the summary
-    cardfile-jira describe KEY TEXT [WAS]
+    ranchr-jira                   print the board: lanes, views and cards
+    ranchr-jira show KEY          print one issue: fields, moves' lane names and markdown
+    ranchr-jira moves KEY         print the lanes the issue can move to now
+    ranchr-jira move KEY LANE     move it there
+    ranchr-jira comment KEY TEXT  post a comment (markdown) as you
+    ranchr-jira title KEY TEXT    change the summary
+    ranchr-jira describe KEY TEXT [WAS]
                                     replace the description, unless it's no longer WAS
 
-Settings come from the `jira` object of this board's entry (CARDFILE_SOURCE, default
-"jira") under `boards` in cardfile.json and cardfile.local.json. Keep them in the local
+Settings come from the `jira` object of this board's entry (RANCHR_SOURCE, default
+"jira") under `boards` in ranchr.json and ranchr.local.json. Keep them in the local
 file: they name your site, account and project.
 
-    { "boards": [{ "id": "jira", "label": "Jira", "run": ["~/bin/cardfile-jira"],
+    { "boards": [{ "id": "jira", "label": "Jira", "run": ["~/bin/ranchr-jira"],
                    "jira": { "site": "example.atlassian.net", "email": "you@example.com",
                              "token": "keychain:jira-api-token", "project": "PROJ" } }] }
 
@@ -64,15 +64,15 @@ def read_json(path):
 
 
 def settings():
-    source = os.environ.get("CARDFILE_SOURCE") or "jira"
+    source = os.environ.get("RANCHR_SOURCE") or "jira"
     merged = {}
-    for name in ("cardfile.json", "cardfile.local.json"):
+    for name in ("ranchr.json", "ranchr.local.json"):
         for b in read_json(os.path.join(app_home(), name)).get("boards") or []:
             if isinstance(b, dict) and b.get("id") == source and isinstance(b.get("jira"), dict):
                 merged.update(b["jira"])
     for need in ("site", "email", "token"):
         if not merged.get(need):
-            raise Refusal(f'board "{source}" needs jira.{need} in cardfile.local.json')
+            raise Refusal(f'board "{source}" needs jira.{need} in ranchr.local.json')
     if not merged.get("project") and not merged.get("jql"):
         raise Refusal(f'board "{source}" needs jira.project or jira.jql')
     return merged
@@ -494,7 +494,7 @@ def quote(names):
 
 def board(cfg, jira):
     views = cfg.get("views") or DEFAULT_VIEWS
-    chosen = next((v for v in views if v.get("id") == os.environ.get("CARDFILE_VIEW")), views[0])
+    chosen = next((v for v in views if v.get("id") == os.environ.get("RANCHR_VIEW")), views[0])
     lanes = lanes_of(cfg)
     order = cfg.get("order") or "Rank ASC"
     view_jql = f"({chosen['jql']})" if chosen.get("jql") else None
@@ -702,15 +702,15 @@ def main(argv):
         return retitle(jira, key, text)
     if cmd == "describe" and key and text:
         return describe(jira, key, text, rest[2] if len(rest) > 2 else None)
-    raise Refusal("usage: cardfile-jira [show KEY | moves KEY | move KEY LANE | comment KEY TEXT | title KEY TEXT | describe KEY TEXT [WAS]]")
+    raise Refusal("usage: ranchr-jira [show KEY | moves KEY | move KEY LANE | comment KEY TEXT | title KEY TEXT | describe KEY TEXT [WAS]]")
 
 
 if __name__ == "__main__":
     try:
         print(json.dumps(main(sys.argv[1:])))
     except Refusal as e:
-        print(f"cardfile-jira: {e}", file=sys.stderr)
+        print(f"ranchr-jira: {e}", file=sys.stderr)
         sys.exit(1)
     except Exception as e:  # noqa: BLE001 - the board shows the last line of stderr
-        print(f"cardfile-jira: {e.__class__.__name__}: {e}", file=sys.stderr)
+        print(f"ranchr-jira: {e.__class__.__name__}: {e}", file=sys.stderr)
         sys.exit(1)

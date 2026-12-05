@@ -109,7 +109,7 @@ These live in [`.pi/agent/extensions/`](.pi/agent/extensions/). The UI extension
 | `usage.ts` | `/usage` for deduplicated Pi, child-agent, and Codex CLI usage plus Codex subscription allowance. The allowance lookup is shared with `codex-limits.ts` through `lib/codex-allowance.ts`. |
 | `lg.ts` | Scripted Git change summaries, without asking the model to count lines |
 | `btw.ts` | Side questions in an isolated overlay, with full context or `--last [N]`, request approval, and visible usage |
-| `herdr-jd.ts` | Generated short titles for Herdr App's Card File via non-expiring Core terminal labels, plus the legacy TUI metadata transport. Run `/reload` in existing Pi sessions to restore stored titles. The separate `herdr-agent-state.ts` integration is generated locally by `scripts/setup-herdr`. |
+| `herdr-jd.ts` | Generated short titles for Herdr App's Ranchr via non-expiring Core terminal labels, plus the legacy TUI metadata transport. Run `/reload` in existing Pi sessions to restore stored titles. The separate `herdr-agent-state.ts` integration is generated locally by `scripts/setup-herdr`. |
 | `herdr-markdown-reader.ts` | Open replies and local Markdown files in a proportional-font Herdr App pane |
 | `promptfoo-export.ts` | Export the active conversation branch as a promptfoo evaluation starter |
 
@@ -128,7 +128,7 @@ Packages are listed in [`.pi/agent/settings.base.json`](.pi/agent/settings.base.
 | Xcode MCP | Apple development tools via `xcrun mcpbridge` |
 | Parallel Task MCP | Longer research and batch enrichment jobs; the Pi-specific `parallel-task-research` skill guides tool choice |
 
-`pi-subagents` is pinned to `0.78.0`, which fixes background startup on Pi hosts that no longer ship `chord` and keeps Pi's host-provided `typebox` package as a peer dependency. Runs default to fresh context, with up to three parallel children, six launches per run tree, and twenty launches per parent session. Scheduling and automatic missions are disabled. Substantial implementations get separate correctness and design reviews. Concurrent writers use separate Git worktrees.
+`pi-subagents` is pinned to `0.78.0`, which fixes background startup on Pi hosts that no longer ship `chord` and keeps Pi's host-provided `typebox` package as a peer dependency. Runs default to fresh context, with up to three parallel children and six launches per run tree. There is no cumulative launch limit per parent session. Scheduling and automatic missions are disabled. Substantial implementations get separate correctness and design reviews. Concurrent writers use separate Git worktrees.
 
 The bundled researcher role requires `pi-web-access`, which isn't installed here. Web research uses the parent session's Parallel tools instead. [Subagent models and limits](docs/reference.md#subagents) · [MCP configuration](docs/reference.md#mcp)
 

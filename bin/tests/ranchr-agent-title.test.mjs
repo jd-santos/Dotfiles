@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-const source = readFileSync(new URL("../../herdr/.config/herdr-app/mods/cardfile/main.js", import.meta.url), "utf8");
+const source = readFileSync(new URL("../../herdr/.config/herdr-app/mods/ranchr/main.js", import.meta.url), "utf8");
 function element(kind = "div", path = null) {
   const state = { kind, path, children: [], props: {} };
   const proxy = new Proxy(state, {
@@ -16,8 +16,8 @@ function element(kind = "div", path = null) {
   });
   return proxy;
 }
-const { agentTitle, CardFile } = vm.runInNewContext(
-  `${source.replace(/^import .*;\n/gm, "").replace("export default class CardFile", "class CardFile")}\n({ agentTitle, CardFile });`,
+const { agentTitle, Ranchr } = vm.runInNewContext(
+  `${source.replace(/^import .*;\n/gm, "").replace("export default class Ranchr", "class Ranchr")}\n({ agentTitle, Ranchr });`,
   { View: class {}, div: () => element(), h_flex: () => element("row"), v_flex: () => element("column"),
     svg: (path) => element("svg", path), image: (path) => element("image", path) },
 );
@@ -48,7 +48,7 @@ test("other agents retain their own session titles and fallback names", () => {
 });
 
 test("the card keeps a 20px header logo, summary title and footer metadata", () => {
-  const mod = new CardFile();
+  const mod = new Ranchr();
   mod.width = 320;
   mod.laneFor = () => ({ id: "running", auto: ["working"], tone: "working" });
   mod.callMark = () => element("status");
@@ -62,7 +62,7 @@ test("the card keeps a 20px header logo, summary title and footer metadata", () 
 });
 
 test("an agent without an icon keeps its title visible", () => {
-  const mod = new CardFile();
+  const mod = new Ranchr();
   mod.width = 320;
   mod.laneFor = () => ({ id: "running", auto: ["working"] });
   mod.callMark = () => null;

@@ -1,7 +1,7 @@
 {
   "agent": ["claude"],
   "sources": [
-    { "id": "todo", "label": "Todo", "run": ["~/bin/cardfile-todo"], "where": "space", "every": 60 }
+    { "id": "todo", "label": "Todo", "run": ["~/bin/ranchr-todo"], "where": "space", "every": 60 }
   ],
   "board": [
     { "id": "needs-you", "label": "Needs you", "auto": "blocked", "tone": "blocked" },
