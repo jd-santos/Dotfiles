@@ -12,6 +12,17 @@ panel from **Files**, **Changes** or **Todo** in the tab bar. The Todo and Board
 buttons are a separate `cardfile` block after Herdr's tab bar, so the shipped
 tab bar stays unmodified and keeps getting updates.
 
+## Spaces and machines
+
+The machine dropdown in **Spaces** shows all machines by default. Check the
+machines you want to see, or use **Select all** and **Select none**. With one
+machine selected, spaces appear in a flat list. With several selected, each
+machine gets a collapsible group. **This machine** is the local host.
+
+The dropdown flags machines that **Need login**, are **Unavailable**, or are
+still **Loading**. Use **+** to start a space on a ready machine, or manage
+machines in **Settings → Machines**.
+
 ## Agent cards
 
 Each card shows:
@@ -56,8 +67,10 @@ filled diamond.
 
 Click a card to focus that agent. **This space** shows the shown space's agents.
 Agents elsewhere that need you, or finished a turn you haven't seen, still get
-a line under **Other spaces**. **All** shows every agent. `agent.next` and
-`agent.prev` follow the order on screen.
+a line under **Other spaces**. **All** groups agents by space, in Spaces list
+order, with the same card sorting inside each group. Click a space heading to
+collapse or expand it. `agent.next` and `agent.prev` follow the visible order
+first; agents in collapsed groups remain reachable after the visible cards.
 
 ## Board
 

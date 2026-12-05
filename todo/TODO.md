@@ -39,6 +39,12 @@
 
 ## P4: Low
 
+- [ ] Show machines and group the All agent list in Herdr Card File [context: small]
+  - [x] Filter spaces with a machine multiselect dropdown; group by machine only when several are selected
+  - [x] Group All agent cards by space with independent collapse controls; user verified in the app
+  - [x] Pass Card File tests and the Herdr mod check; user verified the machine dropdown in the app
+  - [ ] Verify the **Needs login** badge in the live dropdown
+
 - [ ] Improve Card File Todo readability and details [context: medium]
   - [x] Wrap titles and expose full inline checklists, notes and parent/child work-record links
   - [x] Correct local Herdr skill detection and add tracked App/Core guidance to root AGENTS.md
