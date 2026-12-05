@@ -5,7 +5,7 @@
   "fleetViewPlacement": "belowEditor",
   "asyncByDefault": false,
   "defaultSubagentContext": "fresh",
-  "maxSubagentSpawnsPerSession": 20,
+  "maxSubagentSpawnsPerSession": 0,
   "maxSubagentSpawnsPerRun": 6,
   "maxActiveAsyncRunsPerSession": 2,
   "maxSubagentDepth": 1,

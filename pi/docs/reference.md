@@ -247,7 +247,7 @@ Initial limits:
 - Fresh child context by default
 - At most 3 parallel tasks
 - At most 6 logical child launches per run tree
-- At most 20 child launches per parent session
+- No cumulative child launch limit per parent session (`maxSubagentSpawnsPerSession: 0`)
 - At most 2 active top-level background runs per parent session
 - Delegation limited to one child level with `maxSubagentDepth: 1`; children cannot launch further agents
 - Persistent FleetView below the editor, with compact main-chat rendering
