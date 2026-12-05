@@ -254,17 +254,16 @@ const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").trim(
 const clip = (s, n) => (s && s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
 // Pi's terminal title is generic. Its summary bridge publishes a separate,
-// expiring display label; every agent view uses this same selection rule.
+// persistent display label; every agent view uses this same selection rule.
 /**
  * @param {{ app?: string | null, program?: { key?: string, name?: string }, title?: string, tab_name: string, address: string }} a
  * @param {Record<string, any> | undefined} term
- * @param {number} now
  */
-function agentTitle(a, term, now) {
+function agentTitle(a, term) {
   if (a.app === "pi" || a.program?.key === "pi") {
     try {
       const value = JSON.parse(term?.labels?.["pi.title"] ?? "null");
-      if (typeof value?.title === "string" && value.title.trim() && Number.isFinite(value.expiresAt) && value.expiresAt > now) {
+      if (typeof value?.title === "string" && value.title.trim()) {
         return value.title.trim().slice(0, 80);
       }
     } catch { /* A missing or invalid label is not a session title. */ }
@@ -466,13 +465,13 @@ export default class CardFile extends View {
   }
 
   // `opts` (the board): { lane, onClick, foot: extra footer items }.
-  agentCard(t, a, byAddress, kids, now, opts = {}) {
+  agentCard(t, a, byAddress, kids, opts = {}) {
     const term = byAddress.get(a.address);
     const lane = opts.lane ?? this.laneFor(a, term);
     const mine = isMine(lane); // you've made your call, so the agent's progress is beside the point
     const report = term?.report;
     const msg = typeof report === "object" ? report?.msg : null;
-    const name = agentTitle(a, term, now);
+    const name = agentTitle(a, term);
     const helpers = kids.get(a.address) ?? 0;
     const where = [a.space_name, /^\d+$/.test(a.tab_name) ? `tab ${a.tab_name}` : a.tab_name].filter(Boolean).join(" · ");
     const pic = icon(a.program, 20, t.muted);
@@ -632,7 +631,6 @@ export default class CardFile extends View {
   }
 
   renderAgents(t) {
-    const now = Date.now();
     const scope = shared(SCOPE_KEY) === "all" ? "all" : "space";
     const spaceList = spaces();
     const active = spaceList.find((s) => s.active);
@@ -656,11 +654,11 @@ export default class CardFile extends View {
     const waiting = (a) => laneAt.get(a.address).auto.includes("blocked") || (finished(a) && a.status === "done");
     const elsewhere = scope === "space" ? list.filter((a) => a.space !== active?.id && waiting(a)).sort(order) : [];
     /** @param {import("herdr").AgentInfo} a */
-    const card = (a) => this.agentCard(t, a, byAddress, kids, now, { lane: laneAt.get(a.address) });
+    const card = (a) => this.agentCard(t, a, byAddress, kids, { lane: laneAt.get(a.address) });
     const rows = [];
     if (elsewhere.length) {
       rows.push(...this.section(t, "elsewhere", "Other spaces", elsewhere.length, elsewhere.map((a) =>
-        this.agentRow(t, a, `${a.space_name} · ${agentTitle(a, byAddress.get(a.address), now)}`, () => run("pane.focus", { pane: a.pane }),
+        this.agentRow(t, a, `${a.space_name} · ${agentTitle(a, byAddress.get(a.address))}`, () => run("pane.focus", { pane: a.pane }),
           () => this.openCall(a, laneAt.get(a.address))))));
     }
     if (scope === "all") {
@@ -1296,7 +1294,7 @@ export default class CardFile extends View {
     const go = (a) => () => { showBoard(false); run("pane.focus", { pane: a.pane }); };
     const card = (a) => {
       const lane = laneFor.get(a.address);
-      return this.agentCard(t, a, byAddress, kids, now, {
+      return this.agentCard(t, a, byAddress, kids, {
         lane,
         onClick: go(a),
         foot: this.callButtons(t, a, byAddress.get(a.address), lane),
@@ -1310,7 +1308,7 @@ export default class CardFile extends View {
       error: this.error,
       controls: [this.scopeToggle(t, scope)],
       lanes: lanes.map((l) => l.strip
-        ? this.laneColumn(t, l, sorted(l).map((a) => this.agentRow(t, a, agentTitle(a, byAddress.get(a.address), now), go(a), () => this.openCall(a, l))), null, 200)
+        ? this.laneColumn(t, l, sorted(l).map((a) => this.agentRow(t, a, agentTitle(a, byAddress.get(a.address)), go(a), () => this.openCall(a, l))), null, 200)
         : this.laneColumn(t, l, sorted(l).map(card))),
     };
   }

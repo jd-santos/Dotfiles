@@ -9,7 +9,7 @@
 
 export const SUMMARY_UPDATED_EVENT = "conversation-summary:updated";
 export const APP_TITLE_LABEL = "pi.title";
-export const TITLE_TTL_MS = 6 * 60 * 60 * 1000;
+export const LEGACY_TITLE_TTL_MS = 6 * 60 * 60 * 1000;
 export const MAX_AGENT_TITLE_CHARS = 80;
 export const MAX_SUMMARY_CHARS = 120;
 

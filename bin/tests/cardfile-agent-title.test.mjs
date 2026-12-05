@@ -17,31 +17,34 @@ function element(kind = "div", path = null) {
   return proxy;
 }
 const { agentTitle, CardFile } = vm.runInNewContext(
-  source.replace(/^import .*;\n/gm, "").replace("export default class CardFile", "class CardFile") + "\n({ agentTitle, CardFile });",
+  `${source.replace(/^import .*;\n/gm, "").replace("export default class CardFile", "class CardFile")}\n({ agentTitle, CardFile });`,
   { View: class {}, div: () => element(), h_flex: () => element("row"), v_flex: () => element("column"),
     svg: (path) => element("svg", path), image: (path) => element("image", path) },
 );
 const a = { address: "t42", app: "pi", program: { key: "pi", name: "Pi", icon: "icons/pi.svg", tint: true }, title: "Pi - Dotfiles - Main", tab_name: "Main", space_name: "Example", status: "working" };
-const now = 1000;
-const label = (title, expiresAt = now + 1) => ({ labels: { "pi.title": JSON.stringify({ title, expiresAt }) } });
+const label = (title, expiresAt) => ({ labels: { "pi.title": JSON.stringify({ title, expiresAt }) } });
 
 test("Pi cards prefer the generated short title, never the terminal title", () => {
-  assert.equal(agentTitle(a, label("Wire summary titles"), now), "Wire summary titles");
-  assert.equal(agentTitle({ ...a, app: null }, label("Manual summary"), now), "Manual summary");
-  assert.equal(agentTitle(a, label(" a ".repeat(90)), now).length, 80);
+  assert.equal(agentTitle(a, label("Wire summary titles")), "Wire summary titles");
+  assert.equal(agentTitle({ ...a, app: null }, label("Manual summary")), "Manual summary");
+  assert.equal(agentTitle(a, label(" a ".repeat(90))).length, 80);
 });
 
-test("missing, invalid, empty and expired title labels show an honest placeholder", () => {
-  for (const term of [undefined, {}, { labels: { "pi.title": "broken" } }, label(""), label("Old", now), label("Old", now - 1), label("Bad date", "9999"), label(42)]) {
-    assert.equal(agentTitle(a, term, now), "Awaiting summary");
+test("previously published titles still show after their old expiry", () => {
+  assert.equal(agentTitle(a, label("Old", 1)), "Old");
+});
+
+test("missing, invalid and empty title labels show a placeholder", () => {
+  for (const term of [undefined, {}, { labels: { "pi.title": "broken" } }, label(""), label("  "), label(42)]) {
+    assert.equal(agentTitle(a, term), "Awaiting summary");
   }
 });
 
 test("other agents retain their own session titles and fallback names", () => {
   const claude = { ...a, app: "claude-code", program: { key: "claude", name: "Claude Code" }, title: "✦ Fix login" };
-  assert.equal(agentTitle(claude, label("Stale Pi summary"), now), "Fix login");
-  assert.equal(agentTitle({ ...claude, title: "", tab_name: "2" }, {}, now), "Claude Code");
-  assert.equal(agentTitle({ ...claude, title: "" }, {}, now), "Main");
+  assert.equal(agentTitle(claude, label("Stale Pi summary")), "Fix login");
+  assert.equal(agentTitle({ ...claude, title: "", tab_name: "2" }, {}), "Claude Code");
+  assert.equal(agentTitle({ ...claude, title: "" }, {}), "Main");
 });
 
 test("the card keeps a 20px header logo, summary title and footer metadata", () => {
@@ -51,7 +54,7 @@ test("the card keeps a 20px header logo, summary title and footer metadata", () 
   mod.callMark = () => element("status");
   mod.card = (_theme, options) => options;
   const term = { ...label("Wire summary titles"), turn: 7 };
-  const card = mod.agentCard({}, a, new Map([[a.address, term]]), new Map([[a.address, 2]]), now);
+  const card = mod.agentCard({}, a, new Map([[a.address, term]]), new Map([[a.address, 2]]));
   assert.equal(card.head[0].children[0].kind, "svg");
   assert.equal(card.head[0].children[0].props.size[0], 20);
   assert.equal(card.head[1].children[0], "Wire summary titles");
@@ -64,7 +67,7 @@ test("an agent without an icon keeps its title visible", () => {
   mod.laneFor = () => ({ id: "running", auto: ["working"] });
   mod.callMark = () => null;
   mod.card = (_theme, options) => options;
-  const card = mod.agentCard({}, { ...a, program: { key: "pi", name: "Pi" } }, new Map([[a.address, label("Fix layout")]]), new Map(), now);
+  const card = mod.agentCard({}, { ...a, program: { key: "pi", name: "Pi" } }, new Map([[a.address, label("Fix layout")]]), new Map());
   assert.equal(card.head[0].children[0], "Fix layout");
 });
 

@@ -38,15 +38,16 @@ Each card shows:
 
 Pi cards use the generated conversation short title, not Pi's terminal title
 (`Pi - …`). The `herdr-jd.ts` Pi extension publishes it to the Core terminal's
-`pi.title` label as JSON with `title` and `expiresAt`. Manual `/summary <text>`
-overrides it; `/summary clear` removes it. Missing, invalid or expired labels
-show **Awaiting summary**. Other agents keep their own session titles. The same
-selection applies to the board and compact agent rows.
+`pi.title` label as JSON with `title`. Titles do not expire, including titles
+already published by an older bridge. Manual `/summary <text>` overrides the
+title; `/summary clear` removes it. Missing or invalid titles show **Awaiting
+summary**. Other agents keep their own session titles. The same selection applies
+to the board and compact agent rows.
 
 After updating the Pi bridge, run `/reload` in each running Pi session to
-publish its stored title. No new summary-model call is needed. The label expires
-six hours after publication and is removed on graceful shutdown; a new run
-renews it. Lifecycle status reports are unchanged.
+publish its stored title. No new summary-model call is needed. The label stays
+on the terminal after Pi exits. A new or resumed Pi session replaces it with its
+own title or clears it if it has none. Lifecycle status reports are unchanged.
 
 The sidebar sorts cards in the board's lane order: **Needs you**, **Review**
 with the longest-waiting on top, **Parked**, running agents, then **Done**.

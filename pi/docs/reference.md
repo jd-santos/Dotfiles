@@ -587,9 +587,9 @@ Publishes the generated conversation short title independently of Pi's generic t
 
 ### Herdr App / Core
 
-Inside an interactive Pi session with `HC_TERMINAL_ID`, the bridge runs `hc label <terminal> pi.title=<JSON>` without a shell. The JSON holds `title` and `expiresAt` (six hours from publication). It leaves lifecycle reports and the terminal title alone. Card File uses this label for full cards and compact rows, with a 20px logo on full cards. Missing, invalid or expired labels show **Awaiting summary**, not `Pi - …`.
+Inside an interactive Pi session with `HC_TERMINAL_ID`, the bridge runs `hc label <terminal> pi.title=<JSON>` without a shell. The JSON holds `title` with no expiry. It leaves lifecycle reports and the terminal title alone. Card File uses this label for full cards and compact rows, with a 20px logo on full cards. It also reads titles from older labels regardless of their former expiry. Missing or invalid titles show **Awaiting summary**, not `Pi - …`.
 
-Stored titles are restored on startup, resume and `/reload`. Generated and manual summary updates publish immediately through `conversation-summary:updated`, even if the session name did not change. `/summary clear` and shutdown remove the label; `/tree` refreshes from the active branch. Starting another run renews the expiry. Writes are serialized so a late update cannot overwrite shutdown's clear. A transport failure warns once per session without interrupting Pi.
+Stored titles are restored on startup, resume and `/reload`. Generated and manual summary updates publish immediately through `conversation-summary:updated`, even if the session name did not change. The last title stays on the terminal when Pi exits. A new or resumed Pi session replaces the label with its own stored title or clears it if it has none. `/summary clear` removes it, and `/tree` refreshes it from the active branch. A transport failure warns once per session without interrupting Pi.
 
 After updating the extension, run `/reload` in each already-running Pi session. The summary model does not need to run again for stored titles. Print, JSON and RPC children do not publish, even if they inherit the terminal ID. Remote sessions publish through their own machine's `hc`; Card File reads the labels delivered with that terminal.
 

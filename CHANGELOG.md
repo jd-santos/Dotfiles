@@ -38,6 +38,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Changed
 
+- Keep Pi's conversation titles in Herdr App after Pi exits. A replacement session publishes its own title or clears the old one if it has none.
 - Filter Card File spaces by machine and show connection warnings in the machine picker. Spaces are grouped when multiple machines are selected. Drag spaces to reorder them within a machine; **Agents → All** groups agents by space and follows that same order.
 - In Pi's YOLO mode, a system path in a Bash argument no longer triggers approval by itself. Local Herdr jobs can use a system-path working directory without stopping. Direct protected edits and recognized high-risk commands still require approval.
 - Have Pi recommend visible Herdr sessions for work you may want to steer and native subagents for bounded jobs that report back automatically.

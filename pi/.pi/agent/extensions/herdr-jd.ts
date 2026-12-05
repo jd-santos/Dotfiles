@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import {
 	APP_TITLE_LABEL,
 	SUMMARY_UPDATED_EVENT,
-	TITLE_TTL_MS,
+	LEGACY_TITLE_TTL_MS,
 	composeAgentTitle,
 	latestConversationTitle,
 } from "./lib/herdr-title.ts";
@@ -58,8 +58,7 @@ export default function (pi) {
 		return pending;
 	}
 
-	function clear() {
-		if (terminalId) return run(["label", terminalId, `${APP_TITLE_LABEL}=`]);
+	function clearLegacyMetadata() {
 		return run([
 			"pane",
 			"report-metadata",
@@ -75,7 +74,7 @@ export default function (pi) {
 
 	function publish(text) {
 		if (terminalId) {
-			const value = text ? JSON.stringify({ title: text, expiresAt: Date.now() + TITLE_TTL_MS }) : "";
+			const value = text ? JSON.stringify({ title: text }) : "";
 			return run(["label", terminalId, `${APP_TITLE_LABEL}=${value}`]);
 		}
 		const titleArgs = text
@@ -91,7 +90,7 @@ export default function (pi) {
 			`${GLYPH_TOKEN_NAME}=π`,
 			...titleArgs,
 			"--ttl-ms",
-			String(TITLE_TTL_MS),
+			String(LEGACY_TITLE_TTL_MS),
 		]);
 	}
 
@@ -183,8 +182,10 @@ export default function (pi) {
 	pi.on("session_shutdown", () => {
 		unsubscribe();
 		if (!currentContext) return;
-		const cleared = clear();
+		// Keep the last Core title for review after Pi exits. The next session
+		// in this terminal will replace it or clear it on session_start.
+		const finished = terminalId ? pending : clearLegacyMetadata();
 		currentContext = undefined;
-		return cleared;
+		return finished;
 	});
 }
