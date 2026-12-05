@@ -99,6 +99,18 @@ child work records. **Work item** opens the parent record directly. `~/bin/cardf
 Cloud project on the board; its settings go in the untracked
 `cardfile.local.json`.
 
+## Markdown reader
+
+Run `./bin/bin/merge-settings --herdr-app-only` to install the reader as a
+whole-directory link. Herdr's module loader rejects individual module symlinks
+that point outside the mod directory, so Stow skips this mod. Run `/reload` in
+Pi, then use `/read` or `/read path/to/file.md`.
+
+In Card File, Cmd-click (Ctrl-click on Linux) a recognized local Markdown link
+in a terminal to open a reader pane beside it. To enable the handler on another
+personal layout, include `"markdown-reader"` in its root `link_handlers` list.
+For more detail, see [Pi's reader reference](../../pi/docs/reference.md#herdr-markdown-reader).
+
 ## Default macOS shortcuts
 
 These are app defaults, not custom bindings maintained by this repo.

@@ -5,8 +5,8 @@
 // card's file.
 
 import { View, div, image, svg } from "gpui-kit";
-import { v_flex, h_flex, TextView, TextareaState, Textarea, InputState, Input } from "gpui-base";
-import { agents, terminals, spaces, focused, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, exec, readTextFile, appHome, home, checking, layout } from "herdr";
+import { v_flex, h_flex, TextView, TextareaState, Textarea, InputState, Input, Button, Checkbox, Popover } from "gpui-base";
+import { agents, terminals, spaces, machines, hc as coreHc, focused, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, exec, readTextFile, appHome, home, checking, layout } from "herdr";
 
 // ── Card sources: programs that print cards as JSON (README.md has the contract) ──
 
@@ -254,17 +254,16 @@ const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").trim(
 const clip = (s, n) => (s && s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
 // Pi's terminal title is generic. Its summary bridge publishes a separate,
-// expiring display label; every agent view uses this same selection rule.
+// persistent display label; every agent view uses this same selection rule.
 /**
  * @param {{ app?: string | null, program?: { key?: string, name?: string }, title?: string, tab_name: string, address: string }} a
  * @param {Record<string, any> | undefined} term
- * @param {number} now
  */
-function agentTitle(a, term, now) {
+function agentTitle(a, term) {
   if (a.app === "pi" || a.program?.key === "pi") {
     try {
       const value = JSON.parse(term?.labels?.["pi.title"] ?? "null");
-      if (typeof value?.title === "string" && value.title.trim() && Number.isFinite(value.expiresAt) && value.expiresAt > now) {
+      if (typeof value?.title === "string" && value.title.trim()) {
         return value.title.trim().slice(0, 80);
       }
     } catch { /* A missing or invalid label is not a session title. */ }
@@ -304,6 +303,21 @@ export default class CardFile extends View {
       : ["spaces", "todo", "panel-tabs", "tab-button", "board"].includes(p.column) ? p.column : "agents";
     this.width = 300;
     this.folded = new Set();
+    /** @type {Set<string | null> | null} */
+    this.selectedMachines = null; // null includes every machine, even ones added later
+    if (this.role === "spaces") {
+      /** @type {Map<string, string>} */
+      this.machineStates = new Map();
+      /** @type {string | null} */
+      this.dragSpace = null;
+      /** @type {string | null} */
+      this.dropSpace = null;
+      if (!checking()) {
+        this.refreshMachineStates(cx);
+        cx.timer.every(15000, (/** @type {import("gpui-kit").Context} */ cx) => this.refreshMachineStates(cx));
+      }
+      return;
+    }
     if (this.role === "view") return this.initView(p.view, cx);
     if (this.role === "agents" || this.role === "call") {
       this.call = p.call ?? null; // the popup: { address, lane }
@@ -451,13 +465,13 @@ export default class CardFile extends View {
   }
 
   // `opts` (the board): { lane, onClick, foot: extra footer items }.
-  agentCard(t, a, byAddress, kids, now, opts = {}) {
+  agentCard(t, a, byAddress, kids, opts = {}) {
     const term = byAddress.get(a.address);
     const lane = opts.lane ?? this.laneFor(a, term);
     const mine = isMine(lane); // you've made your call, so the agent's progress is beside the point
     const report = term?.report;
     const msg = typeof report === "object" ? report?.msg : null;
-    const name = agentTitle(a, term, now);
+    const name = agentTitle(a, term);
     const helpers = kids.get(a.address) ?? 0;
     const where = [a.space_name, /^\d+$/.test(a.tab_name) ? `tab ${a.tab_name}` : a.tab_name].filter(Boolean).join(" · ");
     const pic = icon(a.program, 20, t.muted);
@@ -592,14 +606,22 @@ export default class CardFile extends View {
     return div().px(4).py(2).text_size(11.5).text_color(color ?? t.dim).child(text);
   }
 
-  // A row of options, one of them on: [{ id, label }].
+  // A row of options, one of them on.
+  /**
+   * @param {*} t
+   * @param {string} prefix
+   * @param {{ id: string, label: string }[]} options
+   * @param {string} on
+   * @param {(id: string, cx: import("gpui-kit").Context) => void} onPick
+   */
   toggle(t, prefix, options, on, onPick) {
+    /** @param {{ id: string, label: string }} option */
     const opt = ({ id, label }) => div()
       .id(`${prefix}-${id}`).px(7).h(20).rounded(5).flex().items_center().flex_none()
       .text_color(on === id ? t.foreground : t.dim)
       .when(on === id, (el) => el.bg(t.selected))
       .hover((s) => s.text_color(t.foreground))
-      .on_click(() => onPick(id))
+      .on_click((_e, cx) => onPick(id, cx))
       .child(label);
     return h_flex().flex_none().gap(2).text_size(11).children(options.map(opt));
   }
@@ -609,9 +631,9 @@ export default class CardFile extends View {
   }
 
   renderAgents(t) {
-    const now = Date.now();
     const scope = shared(SCOPE_KEY) === "all" ? "all" : "space";
-    const active = spaces().find((s) => s.active);
+    const spaceList = spaces();
+    const active = spaceList.find((s) => s.active);
     const all = terminals();
     const byAddress = new Map(all.map((k) => [k.address, k]));
     const kids = new Map();
@@ -626,23 +648,45 @@ export default class CardFile extends View {
     // In the board's lane order; Review oldest first (lowest `seq`), so what has waited
     // longest is on top.
     const order = (x, y) => rank(x) - rank(y) || (finished(x) ? x.seq - y.seq : urgent(x, y));
-    const here = list.filter((a) => scope === "all" || a.space === active?.id).sort((x, y) => (y.pinned - x.pinned) || order(x, y));
+    const here = list.filter((a) => scope === "all" || a.space === active?.id).sort((x, y) => (Number(y.pinned) - Number(x.pinned)) || order(x, y));
     // In "This space", agents elsewhere that need you, or finished a turn you haven't seen
     // and are waiting for your call, still get a line at the top.
     const waiting = (a) => laneAt.get(a.address).auto.includes("blocked") || (finished(a) && a.status === "done");
     const elsewhere = scope === "space" ? list.filter((a) => a.space !== active?.id && waiting(a)).sort(order) : [];
-    setAgentOrder([...elsewhere, ...here].map((a) => a.address));
-
+    /** @param {import("herdr").AgentInfo} a */
+    const card = (a) => this.agentCard(t, a, byAddress, kids, { lane: laneAt.get(a.address) });
     const rows = [];
     if (elsewhere.length) {
       rows.push(...this.section(t, "elsewhere", "Other spaces", elsewhere.length, elsewhere.map((a) =>
-        this.agentRow(t, a, `${a.space_name} · ${agentTitle(a, byAddress.get(a.address), now)}`, () => run("pane.focus", { pane: a.pane }),
+        this.agentRow(t, a, `${a.space_name} · ${agentTitle(a, byAddress.get(a.address))}`, () => run("pane.focus", { pane: a.pane }),
           () => this.openCall(a, laneAt.get(a.address))))));
     }
-    const agentBody = here.length
-      ? here.map((a) => this.agentCard(t, a, byAddress, kids, now, { lane: laneAt.get(a.address) }))
-      : [this.note(t, scope === "space" ? "No agents in this space." : "No agents report a status yet.")];
-    rows.push(...this.section(t, "agents", "Agents", here.length, agentBody));
+    if (scope === "all") {
+      /** @type {Map<string, { name: string, members: import("herdr").AgentInfo[] }>} */
+      const groups = new Map();
+      for (const s of spaceList) groups.set(s.id, { name: s.machine ? `${s.name} · ${s.machine}` : s.name, members: [] });
+      for (const a of here) {
+        if (!groups.has(a.space)) groups.set(a.space, { name: a.space_name || "Unnamed space", members: [] });
+        groups.get(a.space).members.push(a);
+      }
+      /** @type {string[]} */
+      const visible = [];
+      /** @type {string[]} */
+      const folded = [];
+      for (const [space, { name, members }] of groups) {
+        if (!members.length) continue;
+        const id = `agent-space-${space}`;
+        const open = !this.folded.has(id);
+        (open ? visible : folded).push(...members.map((a) => a.address));
+        rows.push(...this.section(t, id, name, members.length, open ? members.map(card) : []));
+      }
+      if (!rows.length) rows.push(this.note(t, "No agents report a status yet."));
+      setAgentOrder([...visible, ...folded]);
+    } else {
+      rows.push(...this.section(t, "agents", "Agents", here.length,
+        here.length ? here.map(card) : [this.note(t, "No agents in this space.")]));
+      setAgentOrder([...elsewhere, ...here].map((a) => a.address));
+    }
 
     return v_flex()
       .id("root")
@@ -1250,7 +1294,7 @@ export default class CardFile extends View {
     const go = (a) => () => { showBoard(false); run("pane.focus", { pane: a.pane }); };
     const card = (a) => {
       const lane = laneFor.get(a.address);
-      return this.agentCard(t, a, byAddress, kids, now, {
+      return this.agentCard(t, a, byAddress, kids, {
         lane,
         onClick: go(a),
         foot: this.callButtons(t, a, byAddress.get(a.address), lane),
@@ -1264,7 +1308,7 @@ export default class CardFile extends View {
       error: this.error,
       controls: [this.scopeToggle(t, scope)],
       lanes: lanes.map((l) => l.strip
-        ? this.laneColumn(t, l, sorted(l).map((a) => this.agentRow(t, a, agentTitle(a, byAddress.get(a.address), now), go(a), () => this.openCall(a, l))), null, 200)
+        ? this.laneColumn(t, l, sorted(l).map((a) => this.agentRow(t, a, agentTitle(a, byAddress.get(a.address)), go(a), () => this.openCall(a, l))), null, 200)
         : this.laneColumn(t, l, sorted(l).map(card))),
     };
   }
@@ -1374,15 +1418,96 @@ export default class CardFile extends View {
 
   // ── Spaces column ──────────────────────────────────────────────────────────
 
+  /** @param {import("gpui-kit").Context} cx */
+  refreshMachineStates(cx) {
+    cx.spawn(async (cx) => {
+      try {
+        const result = await coreHc(["machine", "ls", "--json"]);
+        if (result.code !== 0) return;
+        const list = JSON.parse(result.stdout).machines;
+        if (!Array.isArray(list)) return;
+        const states = new Map();
+        for (const m of list) {
+          if (!m?.temporary && typeof m?.name === "string" && typeof m?.state === "string") states.set(m.name, m.state);
+        }
+        this.machineStates = states;
+        cx.notify();
+      } catch { /* The layout state is still available if Core status can't be read. */ }
+    });
+  }
+
+  /**
+   * @param {*} t
+   * @param {ReturnType<typeof machines>} hosts
+   * @param {ReturnType<typeof machines>} selected
+   */
+  machineFilter(t, hosts, selected) {
+    const selection = this.selectedMachines;
+    const label = selected.length === 0 ? "No machines" : selected.length === 1 ? selected[0].name ?? "This machine"
+      : selected.length === hosts.length ? "All machines" : `${selected.length} machines`;
+    /** @param {string} id @param {string} text @param {Set<string | null> | null} value */
+    const action = (id, text, value) => Button.new(id).px(6).py(4).rounded(4)
+      .hover((s) => s.bg(t.hover)).child(text)
+      .on_click((_e, cx) => { this.selectedMachines = value; cx.notify(); });
+    return Popover.new("machine-filter")
+      .trigger(Button.new("machine-filter-trigger").h(24).max_w(158).px(6).rounded(5).flex().items_center().gap(4)
+        .text_size(11).bg(t.selected).text_color(t.foreground).hover((s) => s.bg(t.hover))
+        .accessibility_label(`Filter spaces by machine: ${label}`)
+        .child(div().min_w(0).truncate().child(label))
+        .child(svg(`${ICONS}/chevron-down.svg`).size(11).flex_none()))
+      .content(v_flex().w(210).p(6).gap(4).rounded(6).bg(t.popover).border(1).border_color(t.border).text_size(12).text_color(t.foreground)
+        .child(h_flex().gap(4)
+          .child(action("machine-all", "Select all", null))
+          .child(action("machine-none", "Select none", new Set())))
+        .child(v_flex().id("machine-options").max_h(230).overflow_y_scrollbar().children(hosts.map(({ name, layout }) => {
+          const checked = selection == null || selection.has(name);
+          const label = name ?? "This machine";
+          const needsLogin = name !== null && this.machineStates?.get(name) === "needs_login";
+          const status = needsLogin ? "Needs login" : layout === "unavailable" ? "Unavailable" : layout === "loading" ? "Loading…" : null;
+          return Checkbox.new(`machine-option-${JSON.stringify(name)}`).checked(checked).h(28).px(6).gap(6)
+            .rounded(4).flex().items_center().hover((s) => s.bg(t.hover))
+            .accessibility_label(status ? `${label}, ${status}` : label)
+            .on_change((next, cx) => {
+              const updated = new Set(this.selectedMachines ?? hosts.map((host) => host.name));
+              if (next) updated.add(name); else updated.delete(name);
+              this.selectedMachines = updated;
+              cx.notify();
+            })
+            .child(div().size(15).flex_none().rounded(3).border(1).border_color(checked ? t.accent : t.input)
+              .flex().items_center().justify_center().child(checked ? "✓" : ""))
+            .child(div().flex_1().min_w(0).truncate().child(label))
+            .when(status !== null, (el) => el.child(div().flex_none().text_size(10.5)
+              .text_color(needsLogin ? t.blocked : t.muted).child(status)));
+        }))));
+  }
+
   renderSpaces(t) {
     const list = spaces();
+    const hosts = [...machines()];
+    // A machine can need login before its layout appears in machines().
+    const known = new Set(hosts.map(({ name }) => name));
+    for (const [name, state] of this.machineStates ?? []) {
+      if (!known.has(name)) hosts.push({ name, layout: state === "connected" ? "loading" : "unavailable" });
+    }
+    const selected = hosts.filter(({ name }) => this.selectedMachines == null || this.selectedMachines.has(name));
     const counts = new Map();
     for (const a of agents()) counts.set(a.space, (counts.get(a.space) ?? 0) + 1);
+    const from = list.findIndex((s) => s.id === this.dragSpace);
+    /** @param {import("gpui-kit").Context} cx */
+    const clearDrag = (cx) => {
+      if (this.dragSpace == null) return;
+      this.dragSpace = this.dropSpace = null;
+      cx.notify();
+    };
+    /** @param {import("herdr").SpaceInfo} s */
     const row = (s) => {
+      const to = list.indexOf(s);
+      const dropHere = from >= 0 && list[from].machine === s.machine && this.dropSpace === s.id && from !== to;
       const n = counts.get(s.id) ?? 0;
       const sub = [n ? `${n} agent${n > 1 ? "s" : ""}` : null, s.branch].filter(Boolean).join(" · ");
       return h_flex()
         .id(`sp-${s.id}`)
+        .relative()
         .flex_none()
         .px(10)
         .py(6)
@@ -1392,7 +1517,22 @@ export default class CardFile extends View {
         .cursor_pointer()
         .when(s.active, (el) => el.bg(t.selected))
         .when(!s.active, (el) => el.hover((h) => h.bg(t.hover)))
-        .on_click(() => run("space.select", { id: s.id }))
+        .on_mouse_down("left", () => { this.dragSpace = this.dropSpace = s.id; })
+        .on_mouse_move((e, cx) => {
+          if (e.pressed_button !== "left") return clearDrag(cx);
+          const source = list.find((space) => space.id === this.dragSpace);
+          const target = source?.machine === s.machine ? s.id : null;
+          if (source && this.dropSpace !== target) { this.dropSpace = target; cx.notify(); }
+        })
+        .on_mouse_up("left", (_e, cx) => {
+          const source = list.find((space) => space.id === this.dragSpace);
+          const target = this.dropSpace;
+          clearDrag(cx);
+          if (source?.id === s.id && target === s.id) run("space.select", { id: s.id });
+          else if (source && source.machine === s.machine && target === s.id) run("space.move", { id: source.id, index: to + 1 });
+        })
+        .when(dropHere, (el) => el.child(div().absolute().left(0).right(0).h(2).bg(t.accent)
+          .when(from < to, (line) => line.bottom(0)).when(from > to, (line) => line.top(0))))
         .child(v_flex().flex_1().min_w(0).gap(1)
           .child(div().text_size(12.5).text_color(s.active ? t.foreground : t.muted).when(s.active, (el) => el.font_medium()).child(s.name))
           .when(Boolean(sub), (el) => el.child(div().text_size(10.5).text_color(t.dim).truncate().child(sub))))
@@ -1400,16 +1540,37 @@ export default class CardFile extends View {
           ? div().size(14).flex_none().rounded(4).bg(fade(t.blocked, "26")).text_size(10.5).font_bold().text_color(t.blocked).flex().items_center().justify_center().child("!")
           : statusMark(t, s.status) ?? div()));
     };
+    const rows = selected.flatMap(({ name, layout }) => {
+      const label = name ?? "This machine";
+      const id = `machine-${JSON.stringify(name)}`;
+      const machineSpaces = list.filter((s) => s.machine === name);
+      const status = layout === "loading" ? "Loading spaces…" : layout === "unavailable" ? "Spaces unavailable" : null;
+      const body = [
+        ...(status ? [this.note(t, status)] : []),
+        ...machineSpaces.map(row),
+        ...(layout === "ready" && !machineSpaces.length ? [this.note(t, "No spaces yet.")] : []),
+      ];
+      const add = layout === "ready"
+        ? div().id(`${id}-new`).px(5).rounded(4).text_size(12).cursor_pointer()
+          .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(`New space on ${label}`)
+          .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: name ?? "" }); }).child("+")
+        : null;
+      if (selected.length === 1) {
+        return add ? [h_flex().flex_none().justify_end().text_color(t.dim).child(add), ...body] : body;
+      }
+      return this.section(t, id, label, layout === "ready" ? machineSpaces.length : null, body, add);
+    });
     return v_flex()
       .id("root")
       .size_full()
       .min_h(0)
       .bg(t.chrome)
-      .child(h_flex().pl(12).pr(8).h(36).pt(8).flex_none().items_center().justify_between()
-        .child(div().text_size(11.5).font_medium().text_color(t.dim).child("Spaces"))
-        .child(div().id("sp-new").text_size(14).text_color(t.dim).hover((s) => s.text_color(t.foreground))
-          .tooltip("New space").on_click(() => run("space.new", {})).child("+")))
-      .child(v_flex().id("cf-spaces").flex_1().min_h(0).px(8).gap(2).overflow_y_scrollbar().children(list.map(row)));
+      .child(h_flex().pl(16).pr(10).h(36).pt(8).flex_none().gap(8).items_center()
+        .child(div().flex_1().min_w(0).truncate().text_size(11.5).font_medium().text_color(t.dim).child("Spaces"))
+        .child(this.machineFilter(t, hosts, selected)))
+      .on_mouse_up("left", (_e, cx) => clearDrag(cx))
+      .child(v_flex().id("cf-spaces").flex_1().min_h(0).px(8).gap(2).overflow_y_scrollbar()
+        .children(rows.length ? rows : [this.note(t, hosts.length ? "No machines selected." : "No machines available.")]));
   }
 
   // ── File view (dialog) ─────────────────────────────────────────────────────

@@ -1,0 +1,5 @@
+{
+  "place": "none",
+  "title": "Markdown reader",
+  "link_handlers": [{ "kind": "file", "pattern": "(?i)\\.(md|markdown)$" }]
+}

@@ -5,7 +5,7 @@ import test from "node:test";
 import vm from "node:vm";
 
 import bridge from "../herdr-jd.ts";
-import { APP_TITLE_LABEL, SUMMARY_UPDATED_EVENT, TITLE_TTL_MS, latestConversationTitle, parseSummaryResponse } from "../lib/herdr-title.ts";
+import { APP_TITLE_LABEL, SUMMARY_UPDATED_EVENT, LEGACY_TITLE_TTL_MS, latestConversationTitle, parseSummaryResponse } from "../lib/herdr-title.ts";
 
 const entry = (data: any) => ({ type: "custom", customType: "conversation-summary", data });
 const summarySource = readFileSync(new URL("../conversation-summary.ts", import.meta.url), "utf8");
@@ -65,16 +65,14 @@ test("selects the newest branch title, summary fallback and explicit clear", () 
   assert.equal(latestConversationTitle([entry({ title: "  ", summary: "Fallback" })]), "Fallback");
 });
 
-test("publishes a stored short title with expiry, without changing lifecycle reports", async () => {
+test("publishes a non-expiring Core title and retains it on shutdown", async () => {
   const h = harness();
-  const before = Date.now();
   await h.emit("session_start");
-  assert.equal(h.payload().title, "Stored short title");
-  assert.ok(h.payload().expiresAt >= before + TITLE_TTL_MS);
+  assert.deepEqual(h.payload(), { title: "Stored short title" });
   assert.deepEqual(h.calls[0].slice(0, 2), ["hc", ["label", "t42", `${APP_TITLE_LABEL}=${JSON.stringify(h.payload())}`]]);
   assert.equal(h.calls[0][2].timeout, 2000);
   await h.emit("session_shutdown");
-  assert.equal(h.payload(), null);
+  assert.equal(h.calls.length, 1);
   assert.equal(h.listeners.get(SUMMARY_UPDATED_EVENT)?.size, 0);
 });
 
@@ -101,7 +99,7 @@ test("asynchronous generated title updates are published immediately", async () 
   assert.equal(h.payload().title, "Wire summary titles");
 });
 
-test("queues updates before shutdown clearing", async () => {
+test("drains queued Core title updates without clearing on shutdown", async () => {
   let release: any;
   const blocked = new Promise((resolve) => { release = resolve; });
   const h = harness({ exec: async () => { await blocked; return { code: 0 }; } });
@@ -111,9 +109,27 @@ test("queues updates before shutdown clearing", async () => {
   const shutdown = h.emit("session_shutdown");
   release();
   await Promise.all([started, shutdown]);
-  assert.equal(h.payload(), null);
-  assert.equal(h.calls.length, 3);
-  assert.equal(JSON.parse(h.calls[1][1][2].slice(APP_TITLE_LABEL.length + 1)).title, "Latest");
+  assert.deepEqual(h.payload(), { title: "Latest" });
+  assert.equal(h.calls.length, 2);
+});
+
+test("a fresh session without a title clears the prior terminal label", async () => {
+  let label: string | undefined;
+  const exec = async (_bin: string, [command, terminal, assignment]: string[]) => {
+    assert.equal(command, "label");
+    assert.equal(terminal, "t42");
+    label = assignment.slice(APP_TITLE_LABEL.length + 1);
+    return { code: 0 };
+  };
+  const previous = harness({ exec });
+  await previous.emit("session_start");
+  await previous.emit("session_shutdown");
+  assert.equal(label, JSON.stringify({ title: "Stored short title" }));
+
+  // Pi reloads extensions for the replacement session in the same terminal.
+  const next = harness({ entries: [], exec });
+  await next.emit("session_start");
+  assert.equal(label, "");
 });
 
 test("tree navigation clears titles absent from the active branch", async () => {
@@ -130,6 +146,7 @@ test("keeps the legacy TUI transport when no Core terminal is present", async ()
   assert.equal(h.calls[0][0], "/example/herdr");
   assert.ok(h.calls[0][1].includes("title=Stored short title"));
   assert.ok(h.calls[0][1].includes("pi_glyph=π"));
+  assert.deepEqual(h.calls[0][1].slice(-2), ["--ttl-ms", String(LEGACY_TITLE_TTL_MS)]);
   await h.emit("session_shutdown");
   assert.ok(h.calls.at(-1)[1].includes("--clear-token"));
 });

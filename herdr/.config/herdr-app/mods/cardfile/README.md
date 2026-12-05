@@ -12,6 +12,20 @@ panel from **Files**, **Changes** or **Todo** in the tab bar. The Todo and Board
 buttons are a separate `cardfile` block after Herdr's tab bar, so the shipped
 tab bar stays unmodified and keeps getting updates.
 
+## Spaces and machines
+
+The machine dropdown in **Spaces** shows all machines by default. Check the
+machines you want to see, or use **Select all** and **Select none**. With one
+machine selected, spaces appear in a flat list. With several selected, each
+machine gets a collapsible group. **This machine** is the local host.
+
+The dropdown flags machines that **Need login**, are **Unavailable**, or are
+still **Loading**. Use **+** to start a space on a ready machine, or manage
+machines in **Settings → Machines**.
+
+Drag a space row to reorder it within its machine. **Agents → All** follows
+that same space order.
+
 ## Agent cards
 
 Each card shows:
@@ -24,15 +38,16 @@ Each card shows:
 
 Pi cards use the generated conversation short title, not Pi's terminal title
 (`Pi - …`). The `herdr-jd.ts` Pi extension publishes it to the Core terminal's
-`pi.title` label as JSON with `title` and `expiresAt`. Manual `/summary <text>`
-overrides it; `/summary clear` removes it. Missing, invalid or expired labels
-show **Awaiting summary**. Other agents keep their own session titles. The same
-selection applies to the board and compact agent rows.
+`pi.title` label as JSON with `title`. Titles do not expire, including titles
+already published by an older bridge. Manual `/summary <text>` overrides the
+title; `/summary clear` removes it. Missing or invalid titles show **Awaiting
+summary**. Other agents keep their own session titles. The same selection applies
+to the board and compact agent rows.
 
 After updating the Pi bridge, run `/reload` in each running Pi session to
-publish its stored title. No new summary-model call is needed. The label expires
-six hours after publication and is removed on graceful shutdown; a new run
-renews it. Lifecycle status reports are unchanged.
+publish its stored title. No new summary-model call is needed. The label stays
+on the terminal after Pi exits. A new or resumed Pi session replaces it with its
+own title or clears it if it has none. Lifecycle status reports are unchanged.
 
 The sidebar sorts cards in the board's lane order: **Needs you**, **Review**
 with the longest-waiting on top, **Parked**, running agents, then **Done**.
@@ -56,8 +71,10 @@ filled diamond.
 
 Click a card to focus that agent. **This space** shows the shown space's agents.
 Agents elsewhere that need you, or finished a turn you haven't seen, still get
-a line under **Other spaces**. **All** shows every agent. `agent.next` and
-`agent.prev` follow the order on screen.
+a line under **Other spaces**. **All** groups agents by space, in Spaces list
+order, with the same card sorting inside each group. Click a space heading to
+collapse or expand it. `agent.next` and `agent.prev` follow the visible order
+first; agents in collapsed groups remain reachable after the visible cards.
 
 ## Board
 

@@ -109,7 +109,8 @@ These live in [`.pi/agent/extensions/`](.pi/agent/extensions/). The UI extension
 | `usage.ts` | `/usage` for deduplicated Pi, child-agent, and Codex CLI usage plus Codex subscription allowance. The allowance lookup is shared with `codex-limits.ts` through `lib/codex-allowance.ts`. |
 | `lg.ts` | Scripted Git change summaries, without asking the model to count lines |
 | `btw.ts` | Side questions in an isolated overlay, with full context or `--last [N]`, request approval, and visible usage |
-| `herdr-jd.ts` | Generated short titles for Herdr App's Card File via Core terminal labels, plus the legacy TUI metadata transport. Run `/reload` in existing Pi sessions to restore stored titles. The separate `herdr-agent-state.ts` integration is generated locally by `scripts/setup-herdr`. |
+| `herdr-jd.ts` | Generated short titles for Herdr App's Card File via non-expiring Core terminal labels, plus the legacy TUI metadata transport. Run `/reload` in existing Pi sessions to restore stored titles. The separate `herdr-agent-state.ts` integration is generated locally by `scripts/setup-herdr`. |
+| `herdr-markdown-reader.ts` | Open replies and local Markdown files in a proportional-font Herdr App pane |
 | `promptfoo-export.ts` | Export the active conversation branch as a promptfoo evaluation starter |
 
 `/usage` keeps transcript content local. It looks up pricing at `models.dev` and queries the local Codex app-server for subscription allowance; neither request sends transcript content. [Extension reference](docs/reference.md#format-on-save)
@@ -151,6 +152,7 @@ The permission commands are listed above. These are the other everyday entry poi
 | `/shell [compact\|details]` | Toggle or select footer detail |
 | `/summary [text\|clear]` | Show, set, or clear the session summary |
 | `/btw [--last [N]] question` | Ask a side question without steering the main agent; bare `--last` selects one exchange |
+| `/read [path]` | Read the latest reply or a local Markdown file in [Herdr App](docs/reference.md#herdr-markdown-reader) |
 | `/lg [--staged\|--all]` | Unstaged + untracked changes by default; optionally staged or all changes against `HEAD` |
 | `/shelf [open\|close]`, `Option+s` | Open or close the shelf; `/costs` also opens it |
 | `/shelf details [section-id]`, `/shelf <section-id>` | Scrollable detail; for example `/shelf cache` or `/shelf agents` |

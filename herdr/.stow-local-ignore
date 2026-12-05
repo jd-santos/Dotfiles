@@ -30,5 +30,8 @@ _darcs
 # Herdr App writes live settings; only the base belongs in Stow.
 (^|/)\.config/herdr-app/settings(\.local)?\.json$
 
+# The module loader rejects file symlinks outside the mod root. Install this mod as a directory link instead.
+(^|/)\.config/herdr-app/mods/markdown-reader$
+
 # Herdr writes type files and jsconfig.json into each mod folder it checks.
 (^|/)\.config/herdr-app/mods/[^/]+/(jsconfig\.json|[^/]+\.d\.ts)$
