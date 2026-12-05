@@ -2,6 +2,7 @@
   "id": "root",
   "type": "row",
   "titlebar": "none",
+  "link_handlers": ["markdown-reader"],
   "traffic_lights": [
     12,
     16

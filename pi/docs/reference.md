@@ -548,6 +548,30 @@ Each export includes:
 
 Exports can contain private prompts, local paths, tool outputs, and model responses. Redact before sharing.
 
+## Herdr Markdown reader
+
+Location: `.pi/agent/extensions/herdr-markdown-reader.ts`.
+
+In a local Herdr App Pi terminal, `/read` opens the latest assistant reply beside
+Pi, with proportional prose and native Markdown formatting. `/read README.md`
+opens a file instead. Paths can be absolute, relative to Pi's working directory,
+`~/`-relative, or local `file://` URIs. Spaces don't need shell quoting.
+
+In the Card File layout, Command-click (Ctrl-click on Linux) a recognized local
+`.md` or `.markdown` link in the terminal to open the same reader. For reliable
+clicks, write Markdown links with absolute `file://` destinations and encode
+spaces as `%20`. Pi asks the assistant to use this form in Herdr sessions.
+If a link isn't recognized, use `/read path/to/file.md`.
+
+The reader accepts local regular Markdown files up to 1 MiB. It blocks protected
+paths, including symlinks that resolve to them, and displays raw HTML as text.
+Reply panes contain only assistant text, not thinking or tool output. Pi writes
+a private local snapshot and removes it on reload, session switch, or normal exit.
+Herdr saves the snapshot path with the pane, not the reply text.
+
+Install the mod with `./bin/bin/merge-settings --herdr-app-only` from this checkout,
+then run `/reload` in Pi. See [Herdr App setup](../../herdr/docs/app.md#markdown-reader).
+
 ## Conversation summary
 
 Location: `.pi/agent/extensions/conversation-summary.ts`

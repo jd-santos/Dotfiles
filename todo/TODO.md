@@ -39,6 +39,11 @@
 
 ## P4: Low
 
+- [ ] Read Pi replies and local Markdown links in Herdr App [context: small]
+  - [x] Add `/read [path]` and a proportional-font Markdown pane with a Card File link handler
+  - [x] Verify `/read` and `/read README.md` in live Herdr App; pass four Pi tests and the installed mod check
+  - [ ] Cmd-click a returned local Markdown link in the Card File layout
+
 - [ ] Show machines and group the All agent list in Herdr Card File [context: small]
   - [x] Filter spaces with a machine multiselect dropdown; group by machine only when several are selected
   - [x] Group All agent cards by space with independent collapse controls; user verified in the app
