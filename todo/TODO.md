@@ -44,6 +44,8 @@
   - [x] Group All agent cards by space with independent collapse controls; user verified in the app
   - [x] Pass Card File tests and the Herdr mod check; user verified the machine dropdown in the app
   - [ ] Verify the **Needs login** badge in the live dropdown
+  - [x] Add drag-to-reorder within a machine and test that Agents follows the new order
+  - [ ] Verify drag-to-reorder in the live app
 
 - [ ] Improve Card File Todo readability and details [context: medium]
   - [x] Wrap titles and expose full inline checklists, notes and parent/child work-record links

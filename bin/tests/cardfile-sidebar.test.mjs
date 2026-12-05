@@ -41,7 +41,11 @@ function setup({ scope = "all", spaces = [], machines = [], agents = [] } = {}) 
     node.props.on_click[0]({}, { notify: () => { notified++; }, stop_propagation: () => { stopped = true; } });
     return stopped;
   };
-  return { mod, called, click, order: () => order, notified: () => notified };
+  const mouse = (node, event, button = "left") => {
+    const args = node.props[`on_mouse_${event}`];
+    args.at(-1)({ pressed_button: button }, { notify: () => { notified++; } });
+  };
+  return { mod, called, click, mouse, order: () => order, notified: () => notified };
 }
 
 function find(node, id) {
@@ -89,7 +93,7 @@ test("This space still shows local cards and urgent agents elsewhere", () => {
 });
 
 test("Spaces groups all machines by default, with independent collapse and per-host actions", () => {
-  const { mod, click, called } = setup({ spaces: [local, remote], machines: [
+  const { mod, click, mouse, called } = setup({ spaces: [local, remote], machines: [
     { name: null, layout: "ready" }, { name: "remote", layout: "ready" },
     { name: "offline", layout: "unavailable" }, { name: "loading", layout: "loading" },
     { name: "empty", layout: "ready" },
@@ -105,7 +109,8 @@ test("Spaces groups all machines by default, with independent collapse and per-h
   assert.equal(find(node, 'machine-"loading"-new'), undefined);
   assert.ok(click(find(node, "machine-null-new")));
   assert.ok(click(find(node, 'machine-"remote"-new')));
-  click(find(node, "sp-remote/s1"));
+  mouse(find(node, "sp-remote/s1"), "down");
+  mouse(find(node, "sp-remote/s1"), "up");
   assert.deepEqual(called, [
     ["space.new", { machine: "" }], ["space.new", { machine: "remote" }],
     ["space.select", { id: "remote/s1" }],
@@ -116,6 +121,31 @@ test("Spaces groups all machines by default, with independent collapse and per-h
   assert.ok(find(node, "sp-s1"));
   click(find(node, 'sec-machine-"remote"'));
   assert.ok(find(render(), "sp-remote/s1"));
+});
+
+test("Dragging a space moves it within its machine and Agents follows the resulting model order", () => {
+  const second = { ...remote, id: "remote/s2" };
+  const spaces = [local, remote, second];
+  const { mod, mouse, called, order } = setup({ spaces, machines: [
+    { name: null, layout: "ready" }, { name: "remote", layout: "ready" },
+  ], agents: [agent(remote, "remote/t1"), agent(second, "remote/t2")] });
+  mod.selectedMachines = new Set(["remote"]);
+  let node = mod.renderSpaces({});
+  mouse(find(node, "sp-remote/s1"), "down");
+  mouse(find(node, "sp-remote/s2"), "move");
+  node = mod.renderSpaces({});
+  assert.ok(find(node, "sp-remote/s2").nodes.some((child) => child.props?.bottom));
+  mouse(find(node, "sp-remote/s2"), "up");
+  assert.deepEqual(called, [["space.move", { id: "remote/s1", index: 3 }]]);
+  spaces.splice(1, 2, second, remote); // The app publishes the new order after the move.
+  mod.renderAgents({});
+  assert.deepEqual(order(), ["remote/t2", "remote/t1"]);
+  mod.selectedMachines = null;
+  node = mod.renderSpaces({});
+  mouse(find(node, "sp-remote/s1"), "down");
+  mouse(find(node, "sp-s1"), "move");
+  mouse(find(node, "sp-s1"), "up");
+  assert.equal(called.length, 1, "cross-machine drops do not move or select a space");
 });
 
 test("Machine filter warns about login, even before the remote layout is listed", () => {

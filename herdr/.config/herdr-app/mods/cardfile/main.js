@@ -309,6 +309,10 @@ export default class CardFile extends View {
     if (this.role === "spaces") {
       /** @type {Map<string, string>} */
       this.machineStates = new Map();
+      /** @type {string | null} */
+      this.dragSpace = null;
+      /** @type {string | null} */
+      this.dropSpace = null;
       if (!checking()) {
         this.refreshMachineStates(cx);
         cx.timer.every(15000, (/** @type {import("gpui-kit").Context} */ cx) => this.refreshMachineStates(cx));
@@ -1490,12 +1494,22 @@ export default class CardFile extends View {
     const selected = hosts.filter(({ name }) => this.selectedMachines == null || this.selectedMachines.has(name));
     const counts = new Map();
     for (const a of agents()) counts.set(a.space, (counts.get(a.space) ?? 0) + 1);
+    const from = list.findIndex((s) => s.id === this.dragSpace);
+    /** @param {import("gpui-kit").Context} cx */
+    const clearDrag = (cx) => {
+      if (this.dragSpace == null) return;
+      this.dragSpace = this.dropSpace = null;
+      cx.notify();
+    };
     /** @param {import("herdr").SpaceInfo} s */
     const row = (s) => {
+      const to = list.indexOf(s);
+      const dropHere = from >= 0 && list[from].machine === s.machine && this.dropSpace === s.id && from !== to;
       const n = counts.get(s.id) ?? 0;
       const sub = [n ? `${n} agent${n > 1 ? "s" : ""}` : null, s.branch].filter(Boolean).join(" · ");
       return h_flex()
         .id(`sp-${s.id}`)
+        .relative()
         .flex_none()
         .px(10)
         .py(6)
@@ -1505,7 +1519,22 @@ export default class CardFile extends View {
         .cursor_pointer()
         .when(s.active, (el) => el.bg(t.selected))
         .when(!s.active, (el) => el.hover((h) => h.bg(t.hover)))
-        .on_click(() => run("space.select", { id: s.id }))
+        .on_mouse_down("left", () => { this.dragSpace = this.dropSpace = s.id; })
+        .on_mouse_move((e, cx) => {
+          if (e.pressed_button !== "left") return clearDrag(cx);
+          const source = list.find((space) => space.id === this.dragSpace);
+          const target = source?.machine === s.machine ? s.id : null;
+          if (source && this.dropSpace !== target) { this.dropSpace = target; cx.notify(); }
+        })
+        .on_mouse_up("left", (_e, cx) => {
+          const source = list.find((space) => space.id === this.dragSpace);
+          const target = this.dropSpace;
+          clearDrag(cx);
+          if (source?.id === s.id && target === s.id) run("space.select", { id: s.id });
+          else if (source && source.machine === s.machine && target === s.id) run("space.move", { id: source.id, index: to + 1 });
+        })
+        .when(dropHere, (el) => el.child(div().absolute().left(0).right(0).h(2).bg(t.accent)
+          .when(from < to, (line) => line.bottom(0)).when(from > to, (line) => line.top(0))))
         .child(v_flex().flex_1().min_w(0).gap(1)
           .child(div().text_size(12.5).text_color(s.active ? t.foreground : t.muted).when(s.active, (el) => el.font_medium()).child(s.name))
           .when(Boolean(sub), (el) => el.child(div().text_size(10.5).text_color(t.dim).truncate().child(sub))))
@@ -1541,6 +1570,7 @@ export default class CardFile extends View {
       .child(h_flex().pl(16).pr(10).h(36).pt(8).flex_none().gap(8).items_center()
         .child(div().flex_1().min_w(0).truncate().text_size(11.5).font_medium().text_color(t.dim).child("Spaces"))
         .child(this.machineFilter(t, hosts, selected)))
+      .on_mouse_up("left", (_e, cx) => clearDrag(cx))
       .child(v_flex().id("cf-spaces").flex_1().min_h(0).px(8).gap(2).overflow_y_scrollbar()
         .children(rows.length ? rows : [this.note(t, hosts.length ? "No machines selected." : "No machines available.")]));
   }

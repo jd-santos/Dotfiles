@@ -23,6 +23,9 @@ The dropdown flags machines that **Need login**, are **Unavailable**, or are
 still **Loading**. Use **+** to start a space on a ready machine, or manage
 machines in **Settings → Machines**.
 
+Drag a space row to reorder it within its machine. **Agents → All** follows
+that same space order.
+
 ## Agent cards
 
 Each card shows:
