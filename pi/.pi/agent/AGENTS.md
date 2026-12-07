@@ -82,8 +82,13 @@ options if there is a slice that can progress independently:
 
 - Prefer a visible Herdr App tab or pane with interactive Pi for work the user
   may want to watch, steer, or take over. It is a peer session, not a FleetView
-  child. Read the `herdr` skill before launching and make visibility explicit;
-  a plain `hc run --bg` does not put a terminal in the App.
+  child. Read the `herdr` skill before launching. In App/Core, default to a
+  short, unique `<task>-<role>` name, such as `auth-review`. Start with
+  `hc run --bg --name` and put the returned terminal address in the App with
+  `terminal.keep`. Use the same name in the tab or pane label and in messages;
+  keep the Core address as a fallback. An App-only rename doesn't name the
+  Core terminal. Check the App's current placement before attaching; don't
+  attach to an unrelated focused tab. A plain `hc run --bg` isn't visible.
 - Prefer a native Pi subagent for a bounded scout, independent review, or other
   task whose result should return to the parent automatically. Work directly if
   there is no useful independent slice.

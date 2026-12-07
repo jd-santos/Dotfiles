@@ -46,7 +46,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 - Keep Pi's conversation titles in Herdr App after Pi exits. A replacement session publishes its own title or clears the old one if it has none.
 - Filter Ranchr spaces by machine and show connection warnings in the machine picker. Spaces are grouped when multiple machines are selected. Drag spaces to reorder them within a machine; **Agents → All** groups agents by space and follows that same order.
 - In Pi's YOLO mode, a system path in a Bash argument no longer triggers approval by itself. Local Herdr jobs can use a system-path working directory without stopping. Direct protected edits and recognized high-risk commands still require approval.
-- Have Pi recommend visible Herdr sessions for work you may want to steer and native subagents for bounded jobs that report back automatically.
+- Have Pi recommend visible Herdr sessions for work you may want to steer and native subagents for bounded jobs that report back automatically. New visible workers launched by Pi use task-and-role names such as `auth-review` in Herdr and in messages.
 - Update Pi's Codex subscription routes to GPT-6.2 Sol and Astra and GPT-6.1 Terra, including the default and Sol subagent assignments. Keep GPT-6 Luna, thinking levels, and non-OpenAI routes unchanged.
 - Consolidate Herdr App, Core, and legacy TUI configuration into the `herdr` Stow package. Unstow `herdr-app` and `herdr-core` before updating an existing checkout, then restow `herdr` with `--no-folding`; home-directory config paths stay the same.
 - Preserve OpenCode and cmux under `archive/` with restore instructions, and exclude them from bootstrap and the default install lists.
