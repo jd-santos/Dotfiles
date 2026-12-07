@@ -217,6 +217,32 @@ TUI and choose the right launch surface. Keep one coordinator and use separate
 worktrees for concurrent writers. The coordinator owns integration and
 validation. This routing does not change the two-reviewer policy below.
 
+#### Name visible Herdr workers
+
+Default to a short `<task>-<role>` name when launching a visible App/Core
+worker, such as `auth-fix`, `auth-review`, or `auth-tests`. Use lowercase
+letters, digits, and hyphens, at most 32 characters. Names must be unique among
+live Core terminals. If `auth-review` is taken, qualify the task or role, for
+example `auth-design-review`.
+
+1. Start interactive Pi in the intended checkout:
+   `hc run --bg --name auth-review --cwd "$PWD" pi`.
+2. Check the App's selected space and, for splits, its focused pane. Attach the
+   worker with `herdr-app do terminal.keep --terminal t7 --place tab`, replacing
+   `t7` with the returned Core address. Use `right` or `down` for a split. If the
+   reply says `pending`, verify placement in `herdr-app ls` before renaming.
+   New tabs take the Core name. For a split, pass the returned pane ID and the
+   Core name to `pane.rename`.
+3. Wait for Pi to be ready before sending its task. Refer to `auth-review` in
+   handoffs and use `hc send auth-review "..."` to reach it. If the coordinator
+   has no Core name, give the worker the coordinator's Core address for replies.
+
+Herdr still assigns a numeric address. Core can include both the address and
+name in message headers, such as `from="t7 auth-review"`. App-only tab and pane
+renames don't change an existing terminal's Core name. This convention applies
+to new visible workers launched by Pi, not to native Pi subagents or terminals
+opened manually from Herdr's menus.
+
 ### View a subagent in Herdr App
 
 In a local Pi pane, open `/subagents-fleet` and select a running or queued

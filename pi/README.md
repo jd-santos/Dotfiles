@@ -13,7 +13,7 @@ The files are managed with GNU Stow. Shared defaults live here; account details 
 | **Formatting after edits** | Prettier, Ruff, gofmt, or gdformat runs after Pi writes a supported file. |
 | **Code navigation and diagnostics** | Pi Lens adds symbol search, module outlines, AST search, and LSP checks so the agent can inspect code without reading whole files. |
 | **Context-aware work sizing** | The agent gets a capacity advisory at each prompt. It starts wrapping up at 50%; a separate extension requests compaction after a turn reaches 80%. |
-| **Delegation with Pi or Herdr** | Use native Pi subagents for bounded work that reports back to the parent, or visible Herdr tabs for work you want to steer or take over. [How to choose](docs/reference.md#choosing-between-pi-and-herdr) |
+| **Delegation with Pi or Herdr** | Use native Pi subagents for bounded work that reports back to the parent, or named Herdr tabs and panes for work you want to steer or take over. [How to choose](docs/reference.md#choosing-between-pi-and-herdr) |
 | **Research and delivery workflows** | Parallel supplies web tools and longer research jobs. Shared skills handle planning, task tracking, reviews, and shipping; `/ship` is the entry point for delivery. |
 
 ## Demo session
