@@ -1,0 +1,39 @@
+--- a/src/tui/fleet.js
++++ b/src/tui/fleet.js
+@@ -22,0 +23,2 @@
++const HERDR_APP_VIEW = "herdr-app-view";
++const VIEW_LABEL = "[View]";
+@@ -917,0 +920,17 @@
++    renderedViewKey;
++    canViewInHerdrApp() {
++        return Boolean(process.env.HC_TERMINAL_ID
++            && this.options.inspectorPlugins?.().some((plugin) => plugin.name === HERDR_APP_VIEW)
++            && this.options.actions?.inspect
++            && !this.promptAuditOpen && !this.stopConfirming && this.steerDraft === undefined
++            && !("reason" in this.selectedInspectAction()));
++    }
++    handleMouse(event) {
++        if (event.type !== "click" || event.button !== "left" || event.shift || event.alt || event.ctrl
++            || event.width < 36 || event.x < 2 || event.x >= 2 + VIEW_LABEL.length
++            || event.y !== this.bodyHeight + 4 || !this.renderedViewKey
++            || this.renderedViewKey !== this.snapshot.items[this.selected]?.key || !this.canViewInHerdrApp())
++            return undefined;
++        this.inspectSelected();
++        return { handled: true };
++    }
+@@ -1307,0 +1327 @@
++        this.renderedViewKey = undefined;
+@@ -1347,0 +1368,3 @@
++        const view = this.canViewInHerdrApp() ? `${this.theme.fg("accent", VIEW_LABEL)} ${bindingLabel(this.keybindings, "inspect")} · ` : "";
++        if (view)
++            this.renderedViewKey = selected?.key;
+@@ -1352 +1375 @@
+-                : ` ${bindingLabel(this.keybindings, "selectUp")}/${bindingLabel(this.keybindings, "selectDown")} agent · p Prompt Audit · ${bindingLabel(this.keybindings, "inspect")} Inspect · ${bindingLabel(this.keybindings, "steer")} steer · ${bindingLabel(this.keybindings, "stop")} stop · ${bindingLabel(this.keybindings, "toggleTools")} tools · ${bindingLabel(this.keybindings, "refresh")} refresh · ${bindingLabel(this.keybindings, "close")} close · ${position}`;
++                : ` ${view}${bindingLabel(this.keybindings, "selectUp")}/${bindingLabel(this.keybindings, "selectDown")} agent · p Prompt Audit · ${view ? "" : `${bindingLabel(this.keybindings, "inspect")} Inspect · `}${bindingLabel(this.keybindings, "steer")} steer · ${bindingLabel(this.keybindings, "stop")} stop · ${bindingLabel(this.keybindings, "toggleTools")} tools · ${bindingLabel(this.keybindings, "refresh")} refresh · ${bindingLabel(this.keybindings, "close")} close · ${position}`;
+@@ -1412 +1435,5 @@
+-            plugins: options.inspectorPlugins?.(),
++            plugins: (() => {
++                const plugins = options.inspectorPlugins?.();
++                const view = process.env.HC_TERMINAL_ID && plugins?.find((plugin) => plugin.name === HERDR_APP_VIEW);
++                return view ? [view] : plugins;
++            })(),

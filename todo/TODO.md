@@ -43,6 +43,11 @@
   - [x] Group tab actions and strengthen the Spaces/Agents divider
   - [ ] Verify in Herdr with a crowded tab strip and a narrow window
 
+- [ ] View background Pi subagents in a Herdr App pane [context: small]
+  - [x] Add FleetView **View** and reuse the standalone inspector with steer and stop disabled
+  - [x] Verify `Enter` and `H` open the live read-only pane in Herdr App, and closing it leaves the child running
+  - [ ] Verify a physical click on **View** in fullscreen Pi
+
 - [ ] Read Pi replies and local Markdown links in Herdr App [context: small]
   - [x] Add `/read [path]` and a proportional-font Markdown pane with a Ranchr link handler
   - [x] Verify `/read` and `/read README.md` in live Herdr App; pass four Pi tests and the installed mod check

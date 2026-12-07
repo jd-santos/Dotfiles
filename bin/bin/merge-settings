@@ -331,8 +331,28 @@ patch_pi_package_manifests() {
   done
 }
 
+patch_pi_subagent_fleet() {
+  local package_root="$HOME/.pi/agent/npm/node_modules/pi-subagents"
+  local patch_file
+  local digest
+  [[ -f "$package_root/package.json" ]] || return 0
+  [[ "$(jq -r '.version' "$package_root/package.json")" == 0.78.0 ]] || return 0
+  patch_file="$(base_path "$HOME/.pi/agent/patches/pi-subagents-0.78.0-fleet-view.patch" \
+    pi/.pi/agent/patches/pi-subagents-0.78.0-fleet-view.patch)"
+  [[ -f "$patch_file" && -f "$package_root/src/tui/fleet.js" ]] || return 0
+  digest="$(shasum -a 256 < "$package_root/src/tui/fleet.js")"
+  case "${digest%% *}" in
+    87d2b1825fa69309c201998144cf12ab239d8537da5a97175c635437777f03e0) return 0 ;;
+    82b8257c27db2ac2c18663f1eb80208a78f93fda5410b212aa4deab064b65dbf)
+      patch --batch --forward -p1 -d "$package_root" < "$patch_file"
+      ;;
+    *) echo '⚠  pi-subagents FleetView source differs from the pinned version; skipped the Herdr View patch.' >&2 ;;
+  esac
+}
+
 merge_pi_settings
 patch_pi_package_manifests
+patch_pi_subagent_fleet
 
 merge_pi_mcp() {
   local base
