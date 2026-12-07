@@ -6,6 +6,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Added
 
+- Select **View** in Pi's FleetView to open a background subagent's live status and recent transcript in a read-only Herdr App pane.
 - Open Pi's latest reply or a local Markdown file in a proportional-font Herdr App pane with `/read [path]`. In Ranchr, Cmd-click a recognized local Markdown link to open the same reader.
 
 - Add a Ranchr layout for Herdr App: spaces stacked over agent cards that show each agent's title, what it is doing now, and its space, turn and time in its current state; a framed drawer to the right of the terminals with Files, Changes and Todo tabs, plus a Todo button in the tab bar; and a warm gray theme with a blush accent. Todo cards come from card sources, small programs that print JSON, listed in `ranchr.json` with machine-only sources such as Jira in an untracked `ranchr.local.json`. `ranchr-todo` turns the shown repo's `todo/TODO.md` into cards with priority, next step, progress and a Start agent action.

@@ -157,7 +157,7 @@ The permission commands are listed above. These are the other everyday entry poi
 | `/shelf [open\|close]`, `Option+s` | Open or close the shelf; `/costs` also opens it |
 | `/shelf details [section-id]`, `/shelf <section-id>` | Scrollable detail; for example `/shelf cache` or `/shelf agents` |
 | `/usage` | Cross-session usage report |
-| `/subagents-fleet` | Inspect, steer, or stop child runs |
+| `/subagents-fleet` | Inspect, steer, or stop child runs. Select a running or queued background child and choose **View** for a read-only Herdr App pane. |
 | `/subagents-doctor`, `/subagents-models [agent]` | Check the runtime or role-to-model mapping |
 | `/promptfoo-export [name]` | Export an evaluation starter |
 | `/ship [instructions]` | Review and deliver ready work |
@@ -186,7 +186,7 @@ Formatters need to be on `PATH`. Xcode MCP needs Xcode; Svelte MCP needs `npx`. 
 | `~/.pi/agent/settings.json` + `~/.pi/agent/mcp.json` | Generated files Pi reads. Don't edit them directly. |
 | `.config/mcp/mcp.json` | Generic config for other clients. Pi doesn't read it. |
 
-Run `merge-settings` after pulling changes, editing settings or MCP inputs, or updating Pi packages. Shared settings take precedence over stale local copies; put intentional machine-specific replacements under `localOverrides` in `settings.local.json`. If a stowed base-file link is missing, the script uses the repo copy. It also patches installed manifests that still list Pi's host-provided `typebox` under `dependencies`.
+Run `merge-settings` after pulling changes, editing settings or MCP inputs, or updating Pi packages. Shared settings take precedence over stale local copies; put intentional machine-specific replacements under `localOverrides` in `settings.local.json`. If a stowed base-file link is missing, the script uses the repo copy. It also patches installed manifests that still list Pi's host-provided `typebox` under `dependencies`, and applies the pinned `pi-subagents` FleetView patch for Herdr App.
 
 Restart Pi for changes to launch-time environment or package versions; `/reload` handles extension changes. Lens's diagnostics widget is hidden by the tracked `.pi-lens/config.json`; `/lens-widget-toggle` shows it for the current session without disabling Lens tools. If it still appears after a restart, check that `~/.pi-lens/config.json` links to the tracked config. Pi's Stow ignore rules exclude other Lens runtime files from individual deployment.
 

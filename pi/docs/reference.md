@@ -205,7 +205,7 @@ in the current session. Proposing a route does not authorize launching workers.
 
 - **Native Pi subagent:** A bounded scout, independent review, or other job whose
   result should return automatically to the parent. Use `/subagents-fleet` to
-  inspect or steer it.
+  inspect or steer it. For a live, read-only view in Herdr App, see below.
 - **Visible Herdr App tab or pane:** Work the user wants to watch, steer, or take
   over. Start interactive Pi and ask the worker to report back when done or
   blocked. It is a peer session, not a managed child in FleetView.
@@ -216,6 +216,20 @@ For visible work, use the `herdr` skill to verify App/Core versus the legacy
 TUI and choose the right launch surface. Keep one coordinator and use separate
 worktrees for concurrent writers. The coordinator owns integration and
 validation. This routing does not change the two-reviewer policy below.
+
+### View a subagent in Herdr App
+
+In a local Pi pane, open `/subagents-fleet` and select a running or queued
+background child. Click **View** in Pi fullscreen mode, or press `Enter` or
+`H`. The split shows the child's status and recent transcript. It can't steer
+or stop the child, and closing it leaves the run alone. Foreground-only runs
+stay in FleetView. Ranchr does not list these viewers as agents.
+
+The local `herdr-subagent-view.ts` extension uses the public inspector hook.
+`merge-settings` applies a source-checked `pi-subagents@0.78.0` patch for the
+FleetView button and keyboard routing. Restart Pi after applying the patch;
+`/reload` alone may reuse the old package module. Recheck the patch when
+upgrading `pi-subagents`.
 
 ### Model routing
 
