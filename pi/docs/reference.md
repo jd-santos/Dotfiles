@@ -473,20 +473,20 @@ Formatters must be on `$PATH`.
 - No flag means full **current effective context**, including existing compaction, not every abandoned branch or the pre-compaction transcript.
 - Bare `--last`, `--last 1`, and `--last -1` all select the latest user exchange. Positive `N` selects up to the last N available exchanges. Each exchange starts with a real user request and includes its finalized assistant and tool messages. Injected instructions do not count as requests.
 - Limited-history mode retains system instructions and tool declarations, but excludes older conversation and summaries. It never silently expands to full history. Use `--last -- 42 is what?` when a question starts with a number.
-- A request made while the main agent works is labeled **partial exchange**. The snapshot includes finalized messages only and omits unmatched tool-call/result blocks. It stays fixed while the approval screen is open.
-- Scroll to the end of the approval disclosures (or press End), then Enter approves the request. Approval stays disabled until the end has been displayed. Esc or Ctrl+C cancels/dismisses only the side request. Arrow keys, PgUp/PgDn, Home/End, or j/k scroll. Only one BTW overlay can be open at once. There is no side-agent tool loop, compaction option, or automatic retry.
+- When the main agent is working, the side model is told it has a **partial exchange**. The snapshot includes finalized messages only and omits unmatched tool-call/result blocks.
+- Type `/btw` with no arguments to see the slash-menu description below the prompt. Add a question and press Enter to send it without a second confirmation. Esc or Ctrl+C cancels/dismisses only the side request. Arrow keys, PgUp/PgDn, Home/End, or j/k scroll. Only one BTW overlay can be open at once. There is no side-agent tool loop, compaction option, or automatic retry.
 
-### Cost approval and accounting
+### Cost safeguards and accounting
 
-Every call requires approval before inference. Cost and cancellation disclosures come before a bounded question preview. The screen shows scope, model, serialized request size, cache-prefix compatibility, and pricing limitations. It does not infer a cache hit from the conversation ID or latency.
+The overlay opens in a waiting state, then shows the streaming answer and a Usage section. The footer shows available actions and, when there is room, the visible line range. On very small terminals, the frame gives way to more space for the text.
 
 For API requests, the extension estimates uncached catalog cost using serialized request bytes as a deliberately pessimistic text-token proxy, the highest listed pricing tier, cache-write allowance, and 2,048 output tokens. The default limits are **$1 per request** and **$5 reserved per session**. Override them at launch with `--btw-max-cost 2 --btw-session-budget 10`. Unknown or zero catalog pricing blocks API dispatch. These are estimate gates, not provider-enforced billing caps: multimodal accounting, routing, service tiers, and catalog changes can differ from estimates.
 
 Reservations remain spent even on cancellation or failure because dispatch may have incurred a charge. Metadata-only `btw-request` entries preserve them across reload/resume; `btw-usage` entries record returned usage when available. Neither entry includes the question, answer, tool arguments, or transcript. These custom entries are excluded from model context. Existing `/costs` and `/usage` totals do not yet aggregate these side-request records; the overlay is the usage receipt.
 
-Codex and routes explicitly marked as subscriptions by Pi are different: **quota impact is unknown, dollar budgets do not apply, and API prices are not presented as subscription charges**. OAuth login alone is not a subscription: OpenRouter OAuth remains API-billed and passes through the same budget gates as an API key. Pi's Codex adapter does not expose a supported output-token cap, so the approval screen says so. Other supported APIs receive a 2,048-token output limit. A two-minute post-approval timeout cancels the side request, but does not guarantee a token or quota ceiling. Closing a request after dispatch does not undo its charges.
+Codex and routes explicitly marked as subscriptions by Pi are different: **quota impact is unknown, dollar budgets do not apply, and API prices are not presented as subscription charges**. OAuth login alone is not a subscription: OpenRouter OAuth remains API-billed and passes through the same budget gates as an API key. Pi's Codex adapter does not expose a supported output-token cap. Other supported APIs receive a 2,048-token output limit. A two-minute request timeout cancels the side request, but does not guarantee a token or quota ceiling. Closing a request after dispatch does not undo its charges.
 
-The completed answer shows input, cache-read, cache-write, and output counts when the provider reports usage. API dollars are labeled a **catalog estimate**, not an actual billing receipt. Missing or incomplete native input/output usage remains **unknown**. The extension never presents normalized default zeros as evidence of a free request.
+The completed answer has a Usage section below the response. It shows input, cache-read, cache-write, and output counts when the provider reports usage. API dollars are labeled a **catalog estimate**, not an actual billing receipt. Missing or incomplete native input/output usage remains **unknown**. The extension never presents normalized default zeros as evidence of a free request.
 
 ### Cache reuse and compatibility
 
@@ -504,7 +504,7 @@ Run the offline regression and installed-adapter serialization checks:
 node --test pi/.pi/agent/extensions/tests/btw*.test.mjs
 ```
 
-Serialization tests use synthetic credentials and stop before network dispatch. They verify request construction, not real cache hits. When the globally installed `pi-lens` package provides TypeScript, the suite also typechecks the three source modules against the installed Pi SDK, without adding dependencies or type stubs to this repository. Live cache reuse, subscription quota effects, and concurrent overlay behavior still need a user-approved smoke test. Run `/reload` to load the extension, then try `/btw --last` while a main request is working, inspect the approval screen, and test cancellation before approving a paid request.
+Serialization tests use synthetic credentials and stop before network dispatch. They verify request construction, not real cache hits. When the globally installed `pi-lens` package provides TypeScript, the suite also typechecks the three source modules against the installed Pi SDK, without adding dependencies or type stubs to this repository. Live cache reuse, subscription quota effects, and concurrent overlay behavior still need a user-approved smoke test. Run `/reload` to load the extension, check the hint by typing `/btw`, and submit a question during a main run only if you accept the potential charges or quota use.
 
 ## Git summary
 

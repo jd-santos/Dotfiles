@@ -13,16 +13,16 @@ Add `/btw` as a separate, tool-free model request with a temporary overlay. The 
 - An exchange starts with an actual user request and includes finalized assistant and tool messages. Do not count injected instructions as user requests. Omit incomplete tool-call pairs, and label snapshots taken while the main run is active.
 - No compaction option or summarization call. Never silently expand limited context.
 - Preserve system/tool declarations and compatible provider options where possible. Cache reuse is best effort, never a prerequisite or a promised saving.
-- Always obtain approval before the side request is dispatched. Show scope, model, conservative uncached catalog-cost estimate or explicit unknown subscription impact. Limit output, disable retries, and show returned usage, including cache reads. Financial budgets use estimates, not enforceable provider billing caps.
+- Submitting `/btw` with a question sends directly. API budget checks and reservation still run before dispatch. Limit output where supported, disable retries, and show returned usage, including cache reads and unknown subscription impact. Financial budgets use estimates, not enforceable provider billing caps.
 - Use an independent cancellation controller and SSE transport so side requests cannot occupy the main agent's cached WebSocket connection. Never execute tools or change the main agent's settings.
 - Metadata-only `btw-request` and `btw-usage` entries are allowed in Pi's session journal to preserve budgets across reload/resume. This can advance the session leaf, but never changes model messages or stores side-question/answer text. The isolation contract concerns the main model history, not an immutable journal.
 - OAuth is subscription-backed only when Pi's provider metadata explicitly marks it as such; OpenRouter OAuth stays subject to API budgets. Codex's subscription endpoint remains an explicit exception with unknown quota impact.
-- Approval disclosures precede a bounded question preview. Enter stays disabled until the disclosure end has been displayed.
+- The prompt shows the command description while it contains just `/btw`. The framed overlay opens in a waiting state and shows one Usage section below the answer.
 - Parent is the only writer. Fresh correctness and design reviewers have read-only scopes.
 
 ## Checklist
 
-- [x] Implement argument parsing, context snapshots, provider request handling, approval, overlay, cancellation, and usage reporting.
+- [x] Implement argument parsing, context snapshots, provider request handling, direct send, overlay, cancellation, and usage reporting.
 - [x] Add offline regression tests, including main-session isolation and budget handling.
 - [x] Update [Pi README](../../../pi/README.md) and [reference](../../../pi/docs/reference.md).
 - [x] Run focused tests, active diagnostics, and two independent reviews; resolve findings.
@@ -36,11 +36,11 @@ No paid model calls are authorized for implementation tests. Live cache hit rate
 - `git diff --check`: passed.
 - Active LSP probes ran on all changed source modules. Lens's inferred project cannot resolve host-provided Node/Pi modules in this dependency-free checkout; these are environment diagnostics, not evidence of SDK incompatibility. The focused strict TypeScript test resolves the actual installed declarations and passes. No fake declarations, dependencies, or machine-specific project paths were added to silence Lens.
 - Initial correctness review identified OAuth/subscription misclassification and late receipts after tree navigation. Both are fixed with regression tests. Its journal-mutation finding is not a blocker under the clarified model-history contract above.
-- Initial design review identified approval text hidden by long questions. Cost disclosures now come first, the preview is bounded, and approval is gated on displaying the disclosure end. A short-terminal regression test covers this.
+- Initial design review identified hidden disclosures in the former approval screen. The user later chose direct send. Offline tests now cover dispatch without confirmation, budget rejection before dispatch, cancellation, and short-terminal layout.
 - The single follow-up round returned OK with notes from correctness and design reviewers. Correctness's remaining incomplete-usage note was fixed by requiring recognized input/output counter pairs, with regressions for missing and invalid counters. No third round was launched.
 - Final check: all 32 tests pass, including installed-SDK strict typechecking; the active six-file LSP error probe reports no errors; `git diff --check` passes. Inferred-project module-resolution warnings remain as described above.
 - The stowed extension directory already exposes `btw.ts`; `/reload` is sufficient to load it. No installation, live inference test, or remote delivery was performed.
 
 ## Remaining validation
 
-The implementation and offline review are complete. The only unchecked scope is a user-approved live smoke test: reload Pi, inspect `/btw --last` during a main run, cancel once before dispatch, and approve a request only after accepting its displayed cost or unknown subscription impact. Verify that the main run continues and compare returned cache usage against the provider's billing or quota UI. Do not describe cache reuse or quota impact as verified until that evidence exists.
+The implementation and offline review are complete. The only unchecked scope is a user-approved live smoke test: reload Pi, check the hint by typing `/btw`, and submit a question during a main run only after accepting the potential charges or unknown subscription quota impact. Verify that the main run continues and compare returned cache usage against the provider's billing or quota UI. Do not describe cache reuse or quota impact as verified until that evidence exists.

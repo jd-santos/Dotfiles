@@ -39,7 +39,7 @@ const call = (id) => ({ type: "toolCall", id, name: "read", arguments: {} });
 const result = (id) => ({ role: "toolResult", toolCallId: id, toolName: "read", content: [{ type: "text", text: "file body" }], isError: false, timestamp: 3 });
 const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
 
-function harness({ idle = true, hold = false, nativeUsage = true, flags = {}, chosenModel = model, initial = [system(), user("Main task")], failure, oauth = false, subscription = false, rows = 40 } = {}) {
+function harness({ idle = true, hold = false, nativeUsage = true, flags = {}, chosenModel = model, initial = [system(), user("Main task")], failure, oauth = false, subscription = false, rows = 40, beforePayload } = {}) {
   const handlers = new Map();
   const commands = new Map();
   const manager = SessionManager.inMemory();
@@ -74,6 +74,7 @@ function harness({ idle = true, hold = false, nativeUsage = true, flags = {}, ch
         const stream = new AssistantMessageEventStream();
         void (async () => {
           try {
+            if (beforePayload) await beforePayload;
             const payload = await options.onPayload(generatedPayload(context));
             assert.equal(options.signal.aborted, false);
             dispatched.push(payload);
@@ -111,11 +112,6 @@ function harness({ idle = true, hold = false, nativeUsage = true, flags = {}, ch
     get view() { return view; }, get options() { return lastOptions; }, get context() { return lastContext; },
     command: (args) => commands.get("btw").handler(args, ctx),
     close: async () => { view?.handleInput("\x1b"); await flush(); },
-    approve: async () => {
-      view.handleInput("\x1b[F"); view.render(100);
-      view.handleInput("\r"); await flush();
-      view.handleInput("\x1b[H");
-    },
     text: (width = 100) => view.render(width).join("\n"),
   };
 }
@@ -201,25 +197,23 @@ test("receipt does not confuse normalized uncached input with total input", () =
   assert.match(usageReceipt(assistant(), true, true), /quota impact unknown/);
 });
 
-test("command returns while main is busy; approval and accounting never alter main model context", async () => {
+test("command sends directly while main is busy without altering main model context", async () => {
   const h = harness({ idle: false });
   const initialMessages = h.manager.getBranch().filter((entry) => entry.type === "message");
   const originalPayload = structuredClone(h.manager.getBranch());
   h.manager.appendMessage(assistant([{ type: "text", text: "Finalized main output" }]));
   await h.command("Why this approach?");
   await flush();
-  assert.equal(h.dispatched.length, 0);
-  assert.match(h.text(), /partial exchange/);
-  assert.match(h.text(), /approve|approval/);
+  assert.equal(h.dispatched.length, 1);
+  assert.match(JSON.stringify(h.context.messages.at(-1)), /current exchange is still in progress/);
   assert.ok(h.context.messages.some((message) => message.role === "assistant" && message.content[0].text === "Finalized main output"));
   assert.equal(h.options.transport, "sse");
   assert.equal(h.options.sessionId, h.manager.getSessionId());
   assert.equal(h.options.toolChoice, "none");
   assert.equal(h.options.maxRetries, 0);
   assert.notEqual(h.options.signal, h.ctx.signal);
-  await h.approve();
-  assert.equal(h.dispatched.length, 1);
-  assert.match(h.text(), /90 cached/);
+  assert.match(h.text(), /BTW · Answer/);
+  assert.equal(h.text().match(/90 cached/g)?.length, 1);
   assert.match(h.text(), /Answer/);
   const actualMessages = h.manager.getBranch().filter((entry) => entry.type === "message");
   assert.deepEqual(actualMessages.slice(0, initialMessages.length), initialMessages);
@@ -238,29 +232,30 @@ test("last-only snapshot has no older conversation and marks omitted in-flight c
   await h.command("--last Why?");
   await flush();
   assert.ok(!h.context.messages.some((message) => message.content === "Old request"));
-  assert.match(h.text(), /last 1 exchange/);
-  assert.match(h.text(), /1 unmatched/);
-  assert.match(h.text(), /Assume an uncached/);
+  assert.match(JSON.stringify(h.context.messages.at(-1)), /last 1 exchange/);
+  assert.doesNotMatch(JSON.stringify(h.context), /pending/);
+  assert.equal(h.dispatched.length, 1);
   await h.close();
-  assert.equal(h.dispatched.length, 0);
 });
 
-test("Escape before approval costs nothing and releases the single-operation guard", async () => {
-  const h = harness();
+test("Escape before payload preparation costs nothing and releases the single-operation guard", async () => {
+  const payload = Promise.withResolvers();
+  const h = harness({ beforePayload: payload.promise });
   await h.command("First?"); await flush();
   await h.command("Second?");
   assert.match(h.notices.at(-1).text, /already open/);
   await h.close();
+  payload.resolve(); await flush();
   assert.equal(h.dispatched.length, 0);
   assert.equal(h.manager.getEntries().filter((entry) => entry.type === "custom").length, 0);
   await h.command("Second?"); await flush();
-  assert.match(h.text(), /Second/);
+  assert.equal(h.dispatched.length, 1);
   await h.close();
 });
 
-test("Escape after approval cancels only the side controller and retains the estimate reservation", async () => {
+test("Escape after dispatch cancels only the side controller and retains the estimate reservation", async () => {
   const h = harness({ hold: true });
-  await h.command("Question?"); await flush(); await h.approve();
+  await h.command("Question?"); await flush();
   assert.equal(h.options.signal.aborted, false);
   await h.close();
   assert.equal(h.options.signal.aborted, true);
@@ -269,7 +264,7 @@ test("Escape after approval cancels only the side controller and retains the est
 
 test("request and session budget gates prevent dispatch, including after reload", async () => {
   const h = harness({ flags: { "btw-max-cost": "0.00001" } });
-  await h.command("Question?"); await flush(); await h.approve();
+  await h.command("Question?"); await flush();
   assert.equal(h.dispatched.length, 0);
   assert.match(h.text(), /exceeds the BTW budget/);
   await h.close();
@@ -277,26 +272,26 @@ test("request and session budget gates prevent dispatch, including after reload"
   reload.manager.appendCustomEntry("btw-request", { reservedEstimate: 0.009 });
   reload.handlers.get("session_start")({}, reload.ctx);
   reload.capture();
-  await reload.command("Question?"); await flush(); await reload.approve();
+  await reload.command("Question?"); await flush();
   assert.equal(reload.dispatched.length, 0);
-  assert.match(reload.text(), /already\s+reserved/);
+  assert.match(reload.text(), /already[\s│]+reserved/);
   await reload.close();
 });
 
 test("unknown usage and subscription impact are explicit; provider errors do not leak prompts", async () => {
   for (const nativeUsage of [false, { usage: {} }, { usage: { input_tokens: -1 } }, { usage: { input_tokens: 0 } }, { usage: { output_tokens: 0 } }, { usage: { prompt_tokens: 0 } }, { usage: { input_tokens: 0, output_tokens: -1 } }]) {
     const h = harness({ nativeUsage });
-    await h.command("Question?"); await flush(); await h.approve();
+    await h.command("Question?"); await flush();
     assert.match(h.text(), /Usage unknown/);
     await h.close();
   }
   const codex = harness({ chosenModel: { ...model, provider: "openai-codex", api: "openai-codex-responses" } });
   await codex.command("Question?"); await flush();
-  assert.match(codex.text(), /quota impact is unknown/);
-  assert.match(codex.text(), /does not expose/);
+  assert.equal(codex.dispatched.length, 1);
+  assert.match(codex.text(), /quota impact (?:is )?unknown/);
   await codex.close();
   const failed = harness({ failure: true });
-  await failed.command("Question?"); await flush(); await failed.approve();
+  await failed.command("Question?"); await flush();
   assert.doesNotMatch(failed.text(), /PRIVATE REQUEST TEXT/);
   assert.match(failed.text(), /failed/);
   await failed.close();
@@ -304,7 +299,7 @@ test("unknown usage and subscription impact are explicit; provider errors do not
 
 test("session replacement closes the overlay and ignores late responses", async () => {
   const h = harness({ hold: true });
-  await h.command("Question?"); await flush(); await h.approve();
+  await h.command("Question?"); await flush();
   h.handlers.get("session_shutdown")({}, h.ctx);
   await flush();
   assert.equal(h.options.signal.aborted, true);
@@ -314,22 +309,20 @@ test("session replacement closes the overlay and ignores late responses", async 
 test("OAuth-backed OpenRouter remains API-billed and cannot bypass budget gates", async () => {
   const h = harness({ oauth: true, chosenModel: { ...model, provider: "openrouter", api: "openai-completions" }, flags: { "btw-max-cost": "0.00001" } });
   await h.command("Question?"); await flush();
-  assert.match(h.text(), /uncached catalog estimate/);
-  assert.doesNotMatch(h.text(), /Subscription quota/);
-  await h.approve();
   assert.equal(h.dispatched.length, 0);
   assert.match(h.text(), /exceeds the BTW budget/);
   await h.close();
   const subscribed = harness({ oauth: true, subscription: true });
   await subscribed.command("Question?"); await flush();
-  assert.match(subscribed.text(), /Subscription quota impact is unknown/);
+  assert.equal(subscribed.dispatched.length, 1);
+  assert.match(subscribed.text(), /subscription quota impact unknown/);
   await subscribed.close();
 });
 
 test("tree navigation invalidates late receipts and does not move the selected leaf", async () => {
   const h = harness({ hold: true });
   const destination = h.manager.getLeafId();
-  await h.command("Question?"); await flush(); await h.approve();
+  await h.command("Question?"); await flush();
   h.manager.branch(destination);
   h.handlers.get("session_tree")({}, h.ctx);
   await flush();
@@ -338,27 +331,46 @@ test("tree navigation invalidates late receipts and does not move the selected l
   assert.equal(h.manager.getEntries().filter((entry) => entry.type === "custom" && entry.customType === "btw-usage").length, 0);
 });
 
-test("approval requires reaching the disclosure end, even with a long question in a short terminal", async () => {
-  const h = harness({ rows: 16 });
-  await h.command("Question " + "long question text ".repeat(2000)); await flush();
-  const firstPage = h.text();
-  assert.match(firstPage, /uncached catalog estimate/);
-  assert.match(firstPage, /Scroll to end/);
-  h.view.handleInput("\r"); await flush();
+test("bare command shows usage without dispatch; running overlay needs no confirmation", async () => {
+  const h = harness({ hold: true, rows: 16 });
+  await h.command("");
+  assert.match(h.notices.at(-1).text, /Usage: \/btw/);
   assert.equal(h.dispatched.length, 0);
-  await h.approve();
+  await h.command("Why?"); await flush();
   assert.equal(h.dispatched.length, 1);
+  assert.match(h.text(), /Answering…/);
+  assert.match(h.text(), /Esc cancel/);
+  assert.doesNotMatch(h.text(), /approve|review request/i);
   await h.close();
 });
 
 test("overlay handles narrow widths, Unicode, scrolling and parent-control keys", async () => {
   const h = harness();
   await h.command("--last ¿Por qué? 日本語"); await flush();
-  for (const width of [1, 12, 40, 100]) {
-    for (const line of h.view.render(width)) assert.ok(visibleWidth(line) <= width, `${visibleWidth(line)} > ${width}`);
+  for (const width of [1, 12, 40, 84]) {
+    const lines = h.view.render(width);
+    for (const line of lines) assert.ok(visibleWidth(line) <= width, `${visibleWidth(line)} > ${width}`);
+    if (width >= 40) {
+      assert.ok(lines[0].startsWith("╭"));
+      assert.ok(lines.at(-1).endsWith("╯"));
+      assert.ok(lines.every((line) => visibleWidth(line) === width));
+    }
   }
   h.view.handleInput("j"); h.view.handleInput("k");
   h.view.invalidate();
   h.view.handleInput("\x03"); await flush();
-  assert.equal(h.dispatched.length, 0);
+  assert.equal(h.options.signal.aborted, true);
+});
+
+test("tiny terminals keep the scrollable answer within the screen", async () => {
+  for (const rows of [1, 3, 6]) {
+    const h = harness({ rows });
+    await h.command("Why?"); await flush();
+    const frame = h.view.render(40);
+    assert.ok(frame.length > 0 && frame.length <= rows);
+    h.view.handleInput("\x1b[F");
+    assert.match(h.text(160), /catalog estimate/);
+    assert.equal(h.dispatched.length, 1);
+    await h.close();
+  }
 });

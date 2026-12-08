@@ -108,7 +108,7 @@ These live in [`.pi/agent/extensions/`](.pi/agent/extensions/). The UI extension
 | `tps-tracker.ts` | Live generation speed in the working spinner and an end-of-run receipt in the transcript |
 | `usage.ts` | `/usage` for deduplicated Pi, child-agent, and Codex CLI usage plus Codex subscription allowance. The allowance lookup is shared with `codex-limits.ts` through `lib/codex-allowance.ts`. |
 | `lg.ts` | Scripted Git change summaries, without asking the model to count lines |
-| `btw.ts` | Side questions in an isolated overlay, with full context or `--last [N]`, request approval, and visible usage |
+| `btw.ts` | Side questions in an isolated overlay, with full context or `--last [N]`, direct send, and visible usage |
 | `herdr-jd.ts` | Generated short titles for Herdr App's Ranchr via non-expiring Core terminal labels, plus the legacy TUI metadata transport. Run `/reload` in existing Pi sessions to restore stored titles. The separate `herdr-agent-state.ts` integration is generated locally by `scripts/setup-herdr`. |
 | `herdr-markdown-reader.ts` | Open replies and local Markdown files in a proportional-font Herdr App pane |
 | `promptfoo-export.ts` | Export the active conversation branch as a promptfoo evaluation starter |
@@ -163,7 +163,7 @@ The permission commands are listed above. These are the other everyday entry poi
 | `/ship [instructions]` | Review and deliver ready work |
 | `/reload` | Reload extensions, prompts, skills, and MCP configuration |
 
-`/btw` uses the current model in a separate request and requires approval before inference. The main agent keeps working; Esc cancels only the side request. Full-context cache reuse is best effort, not a promised discount. API calls have conservative estimate budgets; Codex subscription quota impact remains unknown and is explicitly disclosed. [Scope, cost safeguards, and limitations](docs/reference.md#side-questions)
+Type `/btw` to see its hint below the prompt. Add your question and press Enter to send it directly to the current model in a separate request. The main agent keeps working; Esc cancels only the side request. Full-context cache reuse is best effort, not a promised discount. API calls have conservative estimate budgets; Codex subscription quota impact remains unknown and is explicitly disclosed. [Scope, cost safeguards, and limitations](docs/reference.md#side-questions)
 
 ## Install and configure
 

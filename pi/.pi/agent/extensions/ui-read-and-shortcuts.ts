@@ -21,6 +21,7 @@ import {
 	truncateToWidth,
 	visibleWidth,
 } from "@earendil-works/pi-tui";
+import { BTW_DESCRIPTION } from "./lib/btw.ts";
 import {
 	SHELL_DATA,
 	SHELL_DATA_REQUEST,
@@ -421,6 +422,12 @@ export default function (pi: ExtensionAPI) {
 			this.uiTheme = uiTheme;
 			this.sessionCtx = sessionCtx;
 			activeTui = tui;
+		}
+
+		render(width: number): string[] {
+			const lines = super.render(width);
+			if (width < 1 || !/^\/btw[ \t]*$/.test(this.getText())) return lines;
+			return [...lines, this.uiTheme.fg("muted", truncateToWidth(BTW_DESCRIPTION, width))];
 		}
 
 		protected renderTopBorder(width: number, hiddenLineCount: number): string {
