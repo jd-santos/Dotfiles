@@ -20,7 +20,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 - Add Cargo and other rustup tools to `PATH` in zsh when `~/.cargo/env` exists.
 
-- Add Pi's `/btw` side-question overlay with full context or `--last [N]`, per-request approval, estimated API budgets, and visible usage without adding side questions or answers to the main model history.
+- Ask Pi a side question with `/btw [--last [N]] question`. The command shows a hint below the prompt before you add a question. Submitting sends directly, subject to estimated API budgets, and streams the answer in a bordered overlay with usage. The side exchange stays out of the main model history.
 
 - Add a Stow-managed Herdr config with a tmux-like backtick prefix and Dracula theme.
 - Add a portable Herdr setup with a committed manifest plus `scripts/setup-herdr` and `scripts/bootstrap` to reproduce integrations and plugins.

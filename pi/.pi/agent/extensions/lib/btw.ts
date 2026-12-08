@@ -4,6 +4,7 @@ import type { Api, AssistantMessage, Message, Model } from "@earendil-works/pi-a
 
 export const BTW_OUTPUT_LIMIT = 2048;
 export const BTW_TIMEOUT_MS = 120_000;
+export const BTW_DESCRIPTION = "Ask a side question; --last [N] uses recent exchanges (default 1 with --last)";
 export const BTW_USAGE = "Usage: /btw [--last [N]] question (bare --last means one exchange)";
 
 export function parseBtwArgs(args: string): { question: string; last?: number } {
@@ -148,7 +149,9 @@ export class BtwBudget {
 }
 
 export function usageReceipt(response: AssistantMessage | undefined, nativeUsageSeen: boolean, subscription: boolean): string {
-	if (!response || !nativeUsageSeen) return "Usage unknown; the request may still have been charged.";
+	if (!response || !nativeUsageSeen) return subscription
+		? "Usage unknown; subscription quota impact is unknown."
+		: "Usage unknown; the request may still have been charged.";
 	const usage = response.usage;
 	const input = usage.input + usage.cacheRead + usage.cacheWrite;
 	const counts = `${input.toLocaleString()} input · ${usage.cacheRead.toLocaleString()} cached · ${usage.cacheWrite.toLocaleString()} cache write · ${usage.output.toLocaleString()} output`;

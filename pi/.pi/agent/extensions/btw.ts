@@ -15,9 +15,9 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
 import {
-	BtwBudget, BTW_OUTPUT_LIMIT, BTW_TIMEOUT_MS, BTW_USAGE, SUPPORTED_APIS,
+	BtwBudget, BTW_DESCRIPTION, BTW_OUTPUT_LIMIT, BTW_TIMEOUT_MS, BTW_USAGE, SUPPORTED_APIS,
 	completeToolPairs, estimateBtwCost, parseBtwArgs, positiveBudget,
-	prefixMatches, prepareBtwPayload, selectBtwMessages, usageReceipt,
+	prepareBtwPayload, selectBtwMessages, usageReceipt,
 	type Payload,
 } from "./lib/btw.ts";
 import { BtwOverlay } from "./lib/btw-ui.ts";
@@ -40,10 +40,8 @@ interface RequestPlan {
 	model: Model<Api>;
 	messages: Message[];
 	baseline?: Payload;
-	question: string;
 	scope: string;
 	partial: boolean;
-	omitted: number;
 	reasoning?: ThinkingLevel;
 	sessionId: string;
 	budget: BtwBudget;
@@ -119,26 +117,11 @@ async function runRequest(
 			maxRetryDelayMs: 1,
 			timeoutMs: BTW_TIMEOUT_MS,
 			onProviderStreamEvent: (event: unknown) => { nativeUsageSeen ||= seesUsage(event); },
-			onPayload: async (generated: unknown) => {
+			onPayload: (generated: unknown) => {
+				if (operation.controller.signal.aborted || !isCurrent()) return block("Side question cancelled before dispatch.");
 				if (!isPayload(generated)) return block("Unsupported request payload. No request sent.");
 				const payload = prepareBtwPayload(generated, plan.baseline, model);
 				const estimate = estimateBtwCost(payload, model, subscription);
-				let price = "**Subscription quota impact is unknown. API dollar budgets do not apply.**";
-				if (!subscription) {
-					if (estimate.cost === undefined) return block("No usable API pricing is available. No request sent.");
-					price = `**Conservative uncached catalog estimate: $${estimate.cost.toFixed(4)}**, including up to ${BTW_OUTPUT_LIMIT} output tokens and cache-write allowance. This is an estimate, not an enforceable billing cap. API budget: $${plan.perRequest}/request, $${plan.perSession}/session; $${budget.reserved.toFixed(4)} already reserved.`;
-				}
-				await view.requestApproval([
-					`**${model.provider}/${model.id}** · ${scope}${partial ? " (partial exchange)" : ""}`,
-					price,
-					"Cache reuse is not guaranteed. Cancellation after dispatch may still incur charges.",
-					`${estimate.inputBytes.toLocaleString()} serialized request bytes. ${plan.omitted ? `${plan.omitted} unmatched tool call/result blocks omitted.` : ""}`,
-					prefixMatches(plan.baseline, payload) ? "Main request prefix matches locally. Cache reuse is still NOT guaranteed." : "No verified matching main request prefix. Assume an uncached request.",
-					model.api === "openai-codex-responses" ? "Codex does not expose a supported output-token cap here. A two-minute timeout bounds elapsed time, not quota use." : `Output limit: ${BTW_OUTPUT_LIMIT} tokens; no automatic retries.`,
-					"This sends a separate request now. The main agent is not paused; the side question and answer are not added to its model history. Esc cancels only this request.",
-					`Question preview: ${plan.question.replace(/\s+/g, " ").slice(0, 240)}${plan.question.length > 240 ? "…" : ""}`,
-				].join("\n\n"));
-				if (operation.controller.signal.aborted || !isCurrent()) return block("Side question cancelled before dispatch.");
 				if (!subscription) {
 					try { budget.reserve(estimate.cost, plan.perRequest, plan.perSession); }
 					catch (error) { return block((error as Error).message); }
@@ -159,12 +142,12 @@ async function runRequest(
 		const receipt = usageReceipt(response, nativeUsageSeen, subscription);
 		const text = assistantText(response) || "No text answer returned.";
 		const warning = response.stopReason === "toolUse" ? "\n\nTool use was requested but NOT executed." : response.stopReason === "length" ? "\n\nAnswer reached the output limit." : "";
-		view.finish(`${text}${warning}\n\n**Usage:** ${receipt}`, receipt);
+		view.finish(`${text}${warning}`, receipt);
 	} catch {
 		// Raw provider errors can contain prompts or headers. Only our own errors are displayed.
 		const receipt = dispatched ? usageReceipt(response, nativeUsageSeen, subscription) : "No inference request was sent.";
 		const text = localError ?? (dispatched ? "Side request failed, was cancelled, or timed out. No tools were executed." : "Side request was cancelled or blocked before dispatch. Check authentication, model pricing, and BTW budget flags.");
-		view.finish(`${text}\n\n**Usage:** ${receipt}`, receipt);
+		view.finish(text, receipt, true);
 	} finally {
 		if (timer) clearTimeout(timer);
 		if (dispatched && isCurrent()) {
@@ -185,14 +168,13 @@ async function openOverlay(
 	let work: Promise<void> | undefined;
 	try {
 		await ctx.ui.custom<void>((tui: TUI, theme: Theme, _keys: unknown, done: () => void) => {
-			const title = `BTW · ${plan.scope}${plan.partial ? " · partial exchange" : ""}`;
-			const view = new BtwOverlay(tui, theme, title, operation.controller, done);
+			const view = new BtwOverlay(tui, theme, operation.controller, done);
 			operation.close = () => view.close();
 			work = runRequest(pi, ctx, plan, operation, view, isCurrent).catch(() => {
-				view.finish("The side request ended, but its usage record could not be saved.", "Usage unknown; the request may have been charged.");
+				view.finish("The side request ended, but its usage record could not be saved.", "Usage unknown; the request may have been charged.", true);
 			});
 			return view;
-		}, { overlay: true, overlayOptions: { width: "90%", maxHeight: "80%", anchor: "center" } });
+		}, { overlay: true, overlayOptions: { width: 84, anchor: "center", margin: { left: 1, right: 1 } } });
 	} catch {
 		if (isCurrent()) ctx.ui.notify("BTW overlay closed unexpectedly; the side request was cancelled.", "warning");
 	} finally {
@@ -241,7 +223,7 @@ export default function btw(pi: ExtensionAPI): void {
 	});
 
 	pi.registerCommand("btw", {
-		description: "Ask an isolated side question; --last [N] selects recent exchanges (default 1)",
+		description: BTW_DESCRIPTION,
 		handler: async (args: string, ctx: ExtensionCommandContext) => {
 			if (ctx.mode !== "tui") { ctx.ui.notify("/btw requires the interactive terminal UI.", "error"); return; }
 			if (args.trim() === "--help" || !args.trim()) { ctx.ui.notify(BTW_USAGE, "info"); return; }
@@ -254,7 +236,7 @@ export default function btw(pi: ExtensionAPI): void {
 				const perSession = positiveBudget(pi.getFlag("btw-session-budget"), 5);
 				const current = snapshot?.provider === model.provider && snapshot?.model === model.id ? structuredClone(snapshot) : undefined;
 				const selected = selectBtwMessages(snapshotMessages(current, ctx), last);
-				const { messages, omitted } = completeToolPairs(convertToLlm(selected));
+				const { messages } = completeToolPairs(convertToLlm(selected));
 				const partial = !ctx.isIdle();
 				const scope = last === undefined ? "full current context" : `last ${last} exchange${last === 1 ? "" : "s"}`;
 				messages.push({ role: "user", timestamp: Date.now(), content: [{ type: "text", text:
@@ -262,7 +244,7 @@ export default function btw(pi: ExtensionAPI): void {
 				}] });
 				const thinking = pi.getThinkingLevel();
 				const plan: RequestPlan = {
-					model, messages, baseline: current?.payload, question, scope, partial, omitted,
+					model, messages, baseline: current?.payload, scope, partial,
 					reasoning: thinking === "off" ? undefined : thinking, sessionId: ctx.sessionManager.getSessionId(),
 					budget, perRequest, perSession,
 				};

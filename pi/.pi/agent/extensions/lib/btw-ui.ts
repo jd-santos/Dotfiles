@@ -1,46 +1,24 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { getMarkdownTheme } from "@earendil-works/pi-coding-agent";
-import { Markdown, matchesKey, truncateToWidth, type Component, type TUI } from "@earendil-works/pi-tui";
+import { Markdown, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi, type Component, type TUI } from "@earendil-works/pi-tui";
 
 /** Owns only overlay input. It never forwards Escape or Ctrl+C to the main agent. */
 export class BtwOverlay implements Component {
 	private markdown: Markdown;
-	private phase: "preparing" | "approval" | "running" | "finished" = "preparing";
+	private finished = false;
 	private scroll = 0;
 	private receipt = "";
-	private approve?: (value: boolean) => void;
+	private pageSize = 1;
+	private failed = false;
 	private closed = false;
-	private approvalRead = false;
 
 	constructor(
 		private tui: TUI,
 		private theme: Theme,
-		private title: string,
 		private controller: AbortController,
 		private done: () => void,
 	) {
-		this.markdown = new Markdown("Preparing an isolated request. No model call has been sent.", 0, 0, getMarkdownTheme());
-	}
-
-	async requestApproval(text: string): Promise<void> {
-		if (this.controller.signal.aborted) throw new Error("Side question cancelled before dispatch.");
-		this.phase = "approval";
-		this.approvalRead = false;
-		this.scroll = 0;
-		this.setText(text);
-		const approved = await new Promise<boolean>((resolve) => {
-			const onAbort = () => finish(false);
-			const finish = (value: boolean) => {
-				this.controller.signal.removeEventListener("abort", onAbort);
-				this.approve = undefined;
-				resolve(value);
-			};
-			this.approve = finish;
-			this.controller.signal.addEventListener("abort", onAbort, { once: true });
-		});
-		if (!approved || this.controller.signal.aborted) throw new Error("Side question cancelled before dispatch.");
-		this.phase = "running";
-		this.setText("Waiting for the side answer. The main agent continues running.");
+		this.markdown = new Markdown("The main agent can keep working.", 0, 0, getMarkdownTheme());
 	}
 
 	setText(text: string): void {
@@ -49,8 +27,10 @@ export class BtwOverlay implements Component {
 		this.tui.requestRender();
 	}
 
-	finish(text: string, receipt: string): void {
-		this.phase = "finished";
+	finish(text: string, receipt: string, failed = false): void {
+		if (failed) this.scroll = 0;
+		this.finished = true;
+		this.failed = failed;
 		this.receipt = receipt;
 		this.setText(text);
 	}
@@ -59,26 +39,20 @@ export class BtwOverlay implements Component {
 		if (this.closed) return;
 		this.closed = true;
 		this.controller.abort();
-		this.approve?.(false);
 		this.done();
 	}
 
 	dispose(): void {
 		this.closed = true;
 		this.controller.abort();
-		this.approve?.(false);
 	}
 
 	handleInput(data: string): void {
 		if (matchesKey(data, "escape") || matchesKey(data, "ctrl+c")) { this.close(); return; }
-		if (matchesKey(data, "enter") && this.phase === "approval") {
-			if (this.approvalRead) this.approve?.(true);
-			return;
-		}
 		if (matchesKey(data, "up") || data === "k") this.scroll = Math.max(0, this.scroll - 1);
 		if (matchesKey(data, "down") || data === "j") this.scroll++;
-		if (matchesKey(data, "pageUp")) this.scroll = Math.max(0, this.scroll - 10);
-		if (matchesKey(data, "pageDown")) this.scroll += 10;
+		if (matchesKey(data, "pageUp")) this.scroll = Math.max(0, this.scroll - this.pageSize);
+		if (matchesKey(data, "pageDown")) this.scroll += this.pageSize;
 		if (matchesKey(data, "home")) this.scroll = 0;
 		if (matchesKey(data, "end")) this.scroll = Number.MAX_SAFE_INTEGER;
 		this.tui.requestRender();
@@ -87,18 +61,49 @@ export class BtwOverlay implements Component {
 	invalidate(): void { this.markdown.invalidate(); }
 
 	render(width: number): string[] {
-		const height = Math.max(1, Math.min(24, Math.floor(this.tui.terminal.rows * 0.8) - 3));
-		const body = this.markdown.render(Math.max(1, width));
+		if (width < 1) return [];
+		const rows = this.tui.terminal.rows;
+		const limit = Math.min(32, Math.max(Math.min(rows, 6), Math.floor(rows * 0.8)));
+		const framed = limit >= 6 && width >= 16;
+		const inset = framed ? 4 : 0;
+		const inner = width - inset;
+		const body = [...this.markdown.render(inner)];
+		if (this.receipt) {
+			body.push("", this.theme.fg("accent", "Usage"), ...wrapTextWithAnsi(this.receipt, inner));
+		}
+		const height = this.pageSize = Math.max(1, limit - (framed ? 5 : limit >= 2 ? 1 : 0));
 		this.scroll = Math.max(0, Math.min(this.scroll, body.length - height));
-		if (this.phase === "approval" && this.scroll + height >= body.length) this.approvalRead = true;
-		const controls = this.phase === "approval"
-			? this.approvalRead ? "Enter: approve request · Esc: cancel · ↑↓/PgUp/PgDn: scroll" : "Scroll to end to enable approval (End) · Esc: cancel"
-			: this.phase === "finished" ? "Esc: close · ↑↓/PgUp/PgDn: scroll" : "Esc: cancel side request only · ↑↓: scroll";
+		const end = Math.min(this.scroll + height, body.length);
+		const footer = this.renderFooter(inner, end, body.length);
+		const content = body.slice(this.scroll, end);
+		if (!framed) return [...content, ...(limit >= 2 ? [footer] : [])].map((line) => truncateToWidth(line, width));
+		return this.renderFrame(width, content, footer);
+	}
+
+	private renderFooter(width: number, end: number, total: number): string {
+		const controls = this.finished ? "Esc close" : "Esc cancel";
+		const progress = `↑↓ ${this.scroll + 1}–${end}/${total}`;
+		const gap = width - visibleWidth(controls) - visibleWidth(progress);
+		if (total <= this.pageSize || gap < 2) return this.theme.fg("muted", controls);
+		return this.theme.fg("muted", controls + " ".repeat(gap) + progress);
+	}
+
+	private renderFrame(width: number, content: string[], footer: string): string[] {
+		const inner = width - 4;
+		const label = this.failed ? "Request failed" : this.finished ? "Answer" : "Answering…";
+		const border = (text: string) => this.theme.fg("border", text);
+		const fit = (text: string) => truncateToWidth(text, inner);
+		const row = (text: string) => {
+			const line = fit(text);
+			return border("│") + " " + line + " ".repeat(inner - visibleWidth(line) + 1) + border("│");
+		};
 		return [
-			this.theme.fg("accent", truncateToWidth(this.title, width)),
-			...body.slice(this.scroll, this.scroll + height),
-			...(this.receipt ? [this.theme.fg("dim", truncateToWidth(this.receipt, width))] : []),
-			this.theme.fg("muted", truncateToWidth(controls, width)),
+			border(`╭${"─".repeat(width - 2)}╮`),
+			row(this.theme.fg(this.failed ? "error" : "accent", `BTW · ${label}`)),
+			...content.map(row),
+			border(`├${"─".repeat(width - 2)}┤`),
+			row(footer),
+			border(`╰${"─".repeat(width - 2)}╯`),
 		];
 	}
 }
