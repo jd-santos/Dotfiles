@@ -41,6 +41,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Changed
 
+- Turn off Claude Code's built-in `/ship` with `skillOverrides` in the shared Claude settings, so the shared `ship` skill loads under that name instead.
 - Group Ranchr's Files, Changes, Todo, and Board actions apart from the scrolling tabs. Show those actions as icons with hover labels, and make the Spaces/Agents divider easier to see and grab.
 - Rename the Card File mod, layout, theme, and source helpers to Ranchr. See the [upgrade steps](herdr/docs/app.md#ranchr-layout) for local config and custom sources.
 - Keep Pi's conversation titles in Herdr App after Pi exits. A replacement session publishes its own title or clears the old one if it has none.

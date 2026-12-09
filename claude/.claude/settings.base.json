@@ -14,5 +14,8 @@
   },
   "enabledPlugins": {
     "shellfish@dotfiles-mods": true
+  },
+  "skillOverrides": {
+    "ship-local": "off"
   }
 }
