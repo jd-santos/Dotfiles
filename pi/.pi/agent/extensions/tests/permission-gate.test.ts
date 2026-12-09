@@ -11,6 +11,7 @@ import {
 	canInferCommandSafety,
 	formatAppleScriptNotification,
 	formatOsc777Notification,
+	gatedToolName,
 	highDangerBashReason,
 	isPathInCwd,
 	isPathInTemporaryDirectory,
@@ -494,4 +495,11 @@ test("requires every command part to be covered", () => {
 		areBashPartsCovered(["python3 script.py", "rm file"], [python]),
 		false,
 	);
+});
+
+test("checks wakeup commands as bash and leaves timers alone", () => {
+	assert.equal(gatedToolName("schedule_wakeup", { reason: "CI", command: "gh pr checks 42 --watch" }), "bash");
+	assert.equal(gatedToolName("schedule_wakeup", { reason: "later", delay_minutes: 30 }), "schedule_wakeup");
+	assert.equal(gatedToolName("schedule_wakeup", { reason: "x", command: "  " }), "schedule_wakeup");
+	assert.equal(gatedToolName("read", { command: "rm -rf /" }), "read");
 });

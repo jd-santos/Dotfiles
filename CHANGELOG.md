@@ -6,6 +6,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Added
 
+- Let Pi wait without blocking: the `schedule_wakeup` tool wakes the agent after a delay or when a background command such as `gh pr checks --watch` exits, and `/wakeups` lists or cancels pending wakeups. Wakeup commands pass the permission gate's bash checks. `/ship` uses wakeups to watch a PR until it is merged or closed.
 - Select **View** in Pi's FleetView to open a background subagent's live status and recent transcript in a read-only Herdr App pane.
 - Open Pi's latest reply or a local Markdown file in a proportional-font Herdr App pane with `/read [path]`. In Ranchr, Cmd-click a recognized local Markdown link to open the same reader.
 

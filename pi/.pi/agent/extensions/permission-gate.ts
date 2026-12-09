@@ -229,6 +229,25 @@ function isNonMutatingDevNullRedirect(command: string, index: number): boolean {
  * Split common shell chains without treating quoted separators as operators.
  * This is intentionally conservative rather than a complete shell parser.
  */
+/**
+ * Tools from other extensions that run a shell command. A call that carries a
+ * command goes through the bash checks, so it cannot run what bash would block.
+ */
+const SHELL_COMMAND_TOOLS = new Set(["schedule_wakeup"]);
+
+export function gatedToolName(
+	toolName: string,
+	input: Record<string, unknown> | undefined,
+): string {
+	if (
+		SHELL_COMMAND_TOOLS.has(toolName) &&
+		typeof input?.command === "string" &&
+		input.command.trim()
+	)
+		return "bash";
+	return toolName;
+}
+
 export function analyzeBashCommand(command: string): BashCommandAnalysis {
 	const parts: string[] = [];
 	const reasons = new Set<string>();
@@ -1676,8 +1695,8 @@ export default function (pi: ExtensionAPI) {
 	// ─── Tool call handler ────────────────────────────────────────────
 
 	pi.on("tool_call", async (event, ctx) => {
-		const toolName = event.toolName as string;
 		const input = event.input as Record<string, unknown>;
+		const toolName = gatedToolName(event.toolName as string, input);
 
 		// ── Write / Edit ─────────────────────────────────────────────
 		if (toolName === "write" || toolName === "edit") {
