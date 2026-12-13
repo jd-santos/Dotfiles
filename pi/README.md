@@ -63,6 +63,19 @@ Any extension can add a section through `lib/shelf.ts`. [Shelf reference](docs/r
 
 Catppuccin Mocha is the default. Latte, Frappé, Macchiato, Dracula, and the quieter `quiet-ink` palette are available through `/settings`. [Shell details](docs/reference.md#footer) · [Read previews and command hints](docs/reference.md#ui-read-preview-and-slash-shortcuts)
 
+## Read long replies in Herdr
+
+Press **Cmd+R** in a local Pi pane on macOS to open the latest reply without
+resizing your panes. Use the toolbar to copy the Markdown or move the reply
+into a split or tab. Use `/reader off` to disable automatic opening for the
+current session.
+
+![A floating Pi reply over Ranchr, with icons for Copy Markdown, Open in Pane, Open in Tab, and Close.](../herdr/docs/assets/pi-reply-float.png)
+
+*Herdr App 0.1.21 with the Ranchr layout and staged terminal and reply text.*
+
+[Setup and split view](../herdr/docs/app.md#markdown-reader) · [Reader reference](docs/reference.md#herdr-markdown-reader)
+
 ## The permission gate
 
 ![Permission gate recreation with local hotkeys for allow once, session YOLO, deny, and More options, plus a narrower session-scope picker.](docs/assets/permission-gate.svg)
@@ -110,7 +123,7 @@ These live in [`.pi/agent/extensions/`](.pi/agent/extensions/). The UI extension
 | `lg.ts` | Scripted Git change summaries, without asking the model to count lines |
 | `btw.ts` | Side questions in an isolated overlay, with full context or `--last [N]`, direct send, and visible usage |
 | `herdr-jd.ts` | Generated short titles for Herdr App's Ranchr via non-expiring Core terminal labels, plus the legacy TUI metadata transport. Run `/reload` in existing Pi sessions to restore stored titles. The separate `herdr-agent-state.ts` integration is generated locally by `scripts/setup-herdr`. |
-| `herdr-markdown-reader.ts` | Open replies and local Markdown files in a proportional-font Herdr App pane |
+| `herdr-markdown-reader.ts` | Read long replies in a floating Herdr App reader, or open Markdown in a split |
 | `promptfoo-export.ts` | Export the active conversation branch as a promptfoo evaluation starter |
 
 `/usage` keeps transcript content local. It looks up pricing at `models.dev` and queries the local Codex app-server for subscription allowance; neither request sends transcript content. [Extension reference](docs/reference.md#format-on-save)
@@ -152,7 +165,8 @@ The permission commands are listed above. These are the other everyday entry poi
 | `/shell [compact\|details]` | Toggle or select footer detail |
 | `/summary [text\|clear]` | Show, set, or clear the session summary |
 | `/btw [--last [N]] question` | Ask a side question without steering the main agent; bare `--last` selects one exchange |
-| `/read [path]` | Read the latest reply or a local Markdown file in [Herdr App](docs/reference.md#herdr-markdown-reader) |
+| `/read [path]` | Read the latest reply or a local Markdown file in a [Herdr App split](docs/reference.md#herdr-markdown-reader) |
+| `/reader [on\|off]` | Open or focus the [floating reply reader](docs/reference.md#herdr-markdown-reader); `on` and `off` control automatic opening. `Cmd+R` on macOS (`Ctrl+Alt+R` elsewhere) opens or focuses it. `Esc` closes it while focused. Toolbar icons copy the Markdown or open the reply in a pane or tab. |
 | `/lg [--staged\|--all]` | Unstaged + untracked changes by default; optionally staged or all changes against `HEAD` |
 | `/shelf [open\|close]`, `Option+s` | Open or close the shelf; `/costs` also opens it |
 | `/shelf details [section-id]`, `/shelf <section-id>` | Scrollable detail; for example `/shelf cache` or `/shelf agents` |

@@ -1,5 +1,6 @@
 {
   "place": "none",
   "title": "Markdown reader",
+  "overlay": { "kind": "window", "width": 740, "height": 0.72 },
   "link_handlers": [{ "kind": "file", "pattern": "(?i)\\.(md|markdown)$" }]
 }

@@ -4,6 +4,7 @@ One Stow package covers the desktop app, persistent Core backend, and legacy
 TUI. Each still uses its own configuration directory under `~/.config/`.
 
 - [App setup, Ranchr, and macOS shortcuts](docs/app.md)
+- [Pi reply reader setup and screenshots](docs/app.md#markdown-reader)
 - [Core configuration](docs/core.md)
 - [Ranchr mod](.config/herdr-app/mods/ranchr/README.md)
 - Legacy TUI: `.config/herdr/config.toml` and `herdr-setup.toml`

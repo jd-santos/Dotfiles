@@ -52,6 +52,16 @@
   - [x] Add `/read [path]` and a proportional-font Markdown pane with a Ranchr link handler
   - [x] Verify `/read` and `/read README.md` in live Herdr App; pass four Pi tests and the installed mod check
   - [ ] Cmd-click a returned local Markdown link in the Ranchr layout
+  - [x] Add a native floating reader for completed long replies, with a keyboard shortcut, Escape when focused, and a session-level auto-open switch
+  - [x] Pass the reader regression tests and isolated Herdr mod check; address correctness and design review findings
+  - [ ] Verify Cmd+R and the text-width cap in Herdr App on macOS; check that auto-open leaves Pi focused, Escape preserves a draft, and changing panes dismisses the reader
+  - [ ] Check the float border, Charter, and Copy Markdown in Herdr App
+  - [x] Add icon actions to open the displayed reply in a pane or tab, with an in-memory handoff and no reply text in saved view props
+  - [ ] Verify both actions in Herdr App: exact reply, correct destination and focus, and reply text isn't restored after restart
+  - [x] Capture the float and split in a staged Ranchr workspace for the docs and PR
+  - [ ] Clean up expired float feed files left by abrupt Pi termination; leave active requests untouched
+  - [ ] Recheck float drag selection when Herdr supports a dedicated drag handle or fixes selection event routing; selection works in panes and tabs
+  - [ ] Explore pane-anchored, per-pane readers using a Herdr App placement API rather than guessed window coordinates
 
 - [ ] [Unify the Ranchr sidebar](work/ranchr-sidebar/README.md) [context: small]
 
