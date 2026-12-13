@@ -20,11 +20,14 @@ The **Ranchr** Herdr mod connects that workspace to the work:
 
 - Pi and Antigravity publish short session titles through Core, so agent cards
   describe the work instead of just showing terminal names.
-- Cards show which agents are running or need attention; the board groups them
-  into lanes for a wider view.
+- Expand a space in the sidebar to see its agents. Filter by machine or pin,
+  and see which spaces need attention even when their cards are folded. The
+  board groups agents into lanes for a wider view.
 - Files, Changes, and Todo sit beside the terminal. The Todo source reads the
   shown repository's `todo/TODO.md` through `~/bin/ranchr-todo`, including
   inline checklists and links to larger work records.
+
+![Ranchr demo with agents nested under local and remote spaces, a terminal, and the Todo panel.](herdr/docs/assets/ranchr-demo.png)
 
 [Ranchr setup and source contracts](herdr/.config/herdr-app/mods/ranchr/README.md).
 

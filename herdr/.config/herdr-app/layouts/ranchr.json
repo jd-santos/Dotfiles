@@ -41,43 +41,13 @@
         },
         {
           "id": "sidebar-lists",
-          "type": "column",
-          "divider": {
-            "width": 2,
-            "color": "input",
-            "hover": "muted",
-            "active": "muted"
-          },
-          "children": [
-            {
-              "id": "cf-spaces",
-              "type": "block",
-              "size": {
-                "weight": 1
-              },
-              "min": 90,
-              "content": {
-                "mod": "ranchr",
-                "props": {
-                  "column": "spaces"
-                }
-              }
-            },
-            {
-              "id": "cf-agents",
-              "type": "block",
-              "size": {
-                "weight": 2
-              },
-              "min": 120,
-              "content": {
-                "mod": "ranchr",
-                "props": {
-                  "column": "agents"
-                }
-              }
+          "type": "block",
+          "content": {
+            "mod": "ranchr",
+            "props": {
+              "column": "sidebar"
             }
-          ]
+          }
         },
         {
           "id": "sidebar-footer",

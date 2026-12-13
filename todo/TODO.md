@@ -40,8 +40,8 @@
 ## P4: Low
 
 - [ ] Improve Ranchr separators
-  - [x] Group tab actions and strengthen the Spaces/Agents divider
-  - [ ] Verify in Herdr with a crowded tab strip and a narrow window
+  - [x] Group tab actions
+  - [ ] Verify tab actions in Herdr with a crowded tab strip and a narrow window
 
 - [ ] View background Pi subagents in a Herdr App pane [context: small]
   - [x] Add FleetView **View** and reuse the standalone inspector with steer and stop disabled
@@ -53,13 +53,7 @@
   - [x] Verify `/read` and `/read README.md` in live Herdr App; pass four Pi tests and the installed mod check
   - [ ] Cmd-click a returned local Markdown link in the Ranchr layout
 
-- [ ] Show machines and group the All agent list in Herdr Ranchr [context: small]
-  - [x] Filter spaces with a machine multiselect dropdown; group by machine only when several are selected
-  - [x] Group All agent cards by space with independent collapse controls; user verified in the app
-  - [x] Pass Ranchr tests and the Herdr mod check; user verified the machine dropdown in the app
-  - [ ] Verify the **Needs login** badge in the live dropdown
-  - [x] Add drag-to-reorder within a machine and test that Agents follows the new order
-  - [ ] Verify drag-to-reorder in the live app
+- [ ] [Unify the Ranchr sidebar](work/ranchr-sidebar/README.md) [context: small]
 
 - [ ] Improve Ranchr Todo readability and details [context: medium]
   - [x] Wrap titles and expose full inline checklists, notes and parent/child work-record links

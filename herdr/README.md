@@ -8,10 +8,13 @@ TUI. Each still uses its own configuration directory under `~/.config/`.
 - [Ranchr mod](.config/herdr-app/mods/ranchr/README.md)
 - Legacy TUI: `.config/herdr/config.toml` and `herdr-setup.toml`
 
-![Ranchr showing demo agent cards and a Todo panel with inline checklist progress.](docs/assets/ranchr-demo.png)
+![Ranchr with expanded spaces and agent cards on the left, a terminal in the center, and Todo checklist progress on the right.](docs/assets/ranchr-demo.png)
 
-*Herdr App 0.1.18 and Pi 1.6.1 in an isolated demo session. Project text,
-test results, and agent states are staged examples, not validation evidence.*
+[See the sidebar up close](docs/assets/ranchr-sidebar.png). The **Documentation**
+space is folded but still shows one reply ready for review. Both machines have
+a **Reading list** space, so the machine headings distinguish them.
+
+*Captured in Herdr App 0.1.21 with sample projects, machines, and agent states.*
 
 ## Install
 

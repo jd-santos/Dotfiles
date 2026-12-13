@@ -10,16 +10,20 @@ function element(kind = "div", path = null) {
     get(target, key) {
       if (key in target) return target[key];
       if (key === "child") return (child) => { state.children.push(child); return proxy; };
+      if (key === "when") return (condition, fn) => condition ? fn(proxy) : proxy;
       if (key === "children") return (children) => { state.children.push(...children); return proxy; };
       return (...args) => { state.props[key] = args; return proxy; };
     },
   });
   return proxy;
 }
+const commands = [];
 const { agentTitle, Ranchr } = vm.runInNewContext(
   `${source.replace(/^import .*;\n/gm, "").replace("export default class Ranchr", "class Ranchr")}\n({ agentTitle, Ranchr });`,
   { View: class {}, div: () => element(), h_flex: () => element("row"), v_flex: () => element("column"),
-    svg: (path) => element("svg", path), image: (path) => element("image", path) },
+    svg: (path) => element("svg", path), image: (path) => element("image", path),
+    Button: { new: (id) => element("button").id(id) },
+    run: (name, args) => commands.push([name, { ...args }]) },
 );
 const a = { address: "t42", app: "pi", program: { key: "pi", name: "Pi", icon: "icons/pi.svg", tint: true }, title: "Pi - Dotfiles - Main", tab_name: "Main", space_name: "Example", status: "working" };
 const label = (title, expiresAt) => ({ labels: { "pi.title": JSON.stringify({ title, expiresAt }) } });
@@ -59,18 +63,27 @@ test("Antigravity cards prefer antigravity.title, ignore stale Pi titles, and sh
   }
 });
 
-test("the card keeps a 20px header logo, summary title and footer metadata", () => {
+test("the full title gets the entire header and the footer holds identity and controls", () => {
   const mod = new Ranchr();
   mod.width = 320;
   mod.laneFor = () => ({ id: "running", auto: ["working"], tone: "working" });
-  mod.callMark = () => element("status");
   mod.card = (_theme, options) => options;
   const term = { ...label("Wire summary titles"), turn: 7 };
   const card = mod.agentCard({}, a, new Map([[a.address, term]]), new Map([[a.address, 2]]));
-  assert.equal(card.head[0].children[0].kind, "svg");
-  assert.equal(card.head[0].children[0].props.size[0], 20);
-  assert.equal(card.head[1].children[0], "Wire summary titles");
-  assert.deepEqual(Array.from(card.foot, (item) => item.children[0]), ["Example · Main", "2 helpers", "turn 7"]);
+  assert.equal(card.head.length, 1);
+  assert.equal(card.head[0].children[0], "Wire summary titles");
+  assert.equal(card.foot[0].children[0].path, "icons/pi.svg");
+  assert.equal(card.foot[0].children[0].props.size[0], 14);
+  assert.match(card.foot[1].children[0].path, /spinner\.svg$/);
+  assert.equal(card.foot[3].children[0], "Example · Main · 2 helpers · turn 7");
+  const nested = mod.agentCard({}, { ...a, pinned: true }, new Map([[a.address, term]]), new Map(), { nested: true });
+  assert.equal(nested.foot[3].children[0], "Main · turn 7");
+  assert.deepEqual(nested.foot[2].props.selected, [true]);
+  assert.deepEqual(nested.foot[2].props.accessibility_label, ["Unpin agent"]);
+  let stopped = false;
+  nested.foot[2].props.on_click[0]({}, { stop_propagation: () => { stopped = true; } });
+  assert.ok(stopped);
+  assert.deepEqual(commands.splice(0), [["terminal.pin", { terminal: a.address, pinned: false }]]);
 });
 
 test("an agent without an icon keeps its title visible", () => {
@@ -83,7 +96,18 @@ test("an agent without an icon keeps its title visible", () => {
   assert.equal(card.head[0].children[0], "Fix layout");
 });
 
+test("the card presents the complete title at narrow widths", () => {
+  const mod = new Ranchr();
+  mod.width = 160;
+  mod.laneFor = () => ({ id: "running", auto: ["working"] });
+  mod.card = (_theme, options) => options;
+  const title = "Check whether the long project summary stays readable at the narrowest width";
+  const card = mod.agentCard({}, a, new Map([[a.address, label(title)]]), new Map(), { nested: true });
+  assert.equal(card.head[0].children[0], title);
+  assert.equal(card.head[0].props.max_h, undefined);
+});
+
 test("all full and compact views use the shared title selector", () => {
-  assert.equal((source.match(/agentTitle\(a, /g) ?? []).length, 4); // Definition and three call sites.
+  assert.equal((source.match(/agentTitle\(a, /g) ?? []).length, 3); // Definition and two call sites.
   assert.equal((source.match(/clean\(a\.title\)/g) ?? []).length, 1); // Non-Pi fallback only.
 });
