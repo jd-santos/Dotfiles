@@ -107,10 +107,15 @@ OpenRouter standby routes verified in Pi 0.83.0, intentionally not in the
   - `openrouter/google/gemma-4-26b-a4b-it`
 
 The `~/bin/pi` wrapper resolves `OPENROUTER_API_KEY` and `PARALLEL_API_KEY`
-through `op read` when either variable is an `op://` reference, then launches
-the installed Pi binary with the resolved keys. This keeps both key values out
-of git while letting OpenRouter routes and the Parallel Task MCP server work
-from the normal `pi` command. `~/bin` must come before Homebrew in `PATH`,
+independently. Nonempty values that aren't `op://` references pass through
+unchanged. For each reference, the wrapper runs `op read` with stdin closed
+and a hard two-second deadline. The wrapper supports macOS `/usr/bin/timeout`
+where available and GNU `timeout` (Homebrew `gtimeout`). If a lookup fails, times out, returns no value,
+or can't run, the wrapper drops the unresolved reference and warns on stderr
+without showing values. Missing or empty keys also produce a warning. Pi still
+launches with any working keys. The deadline applies only to these wrapper
+lookups, not to later MCP command resolvers; the wrapper does not query macOS
+Keychain itself. `~/bin` must come before Homebrew in `PATH`,
 otherwise direct subprocess launches bypass the wrapper. On macOS inside a
 Herdr pane, the wrapper sets `OP_BIOMETRIC_UNLOCK_ENABLED=true` when it is
 unset. This enables the 1Password desktop prompt for OpenRouter resolution and
