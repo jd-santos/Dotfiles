@@ -96,6 +96,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Fixed
 
+- Expand or collapse Ranchr spaces independently without switching the active space or pane.
 - Pi now launches even when 1Password cannot supply the OpenRouter or Parallel key. Each lookup has a two-second deadline, and a failed lookup leaves any working key intact.
 
 - Let Pi run read-only checks through the standard Homebrew Git path without an approval prompt. Git writes and remote operations keep their existing approval rules.

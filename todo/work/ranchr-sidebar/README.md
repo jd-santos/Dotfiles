@@ -23,6 +23,8 @@ repeats the same groups and divides the available scroll area.
 - [x] Give the whole card header to the title, with no card-level line cap.
   Move the agent logo, status, and pin to the footer. Keep machine and pin
   filters together and use quieter, right-aligned bulk fold controls.
+- [x] Decouple agent-card disclosure from the active space and stop disclosure
+  clicks from propagating. Cover independent and bulk folds in regression tests.
 - [ ] Verify pointer and keyboard activation, fold controls, pinning, and drag
   ordering in Herdr with real agents on multiple machines. Also check the
   machine picker's **Needs login** badge.
