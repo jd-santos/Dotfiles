@@ -1,0 +1,11 @@
+{
+  "turn-ux": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./hook.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}
