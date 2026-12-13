@@ -91,8 +91,8 @@ layouts, change `"mod": "cardfile"` and `"theme": "cardfile"` to use `ranchr`.
 Existing Parked and Done assignments keep working.
 
 `layouts/ranchr.json` is the shipped main layout redone as index cards. The
-sidebar stacks spaces over agent cards, and the side panel to the right of the
-terminals has Files, Changes and Todo as tabs. Switch to it with
+sidebar lists spaces with expandable agent cards, and the side panel to the
+right of the terminals has Files, Changes and Todo as tabs. Switch to it with
 `ctrl-shift-l`. **Board** in the tab bar swaps the terminals for a board of
 agents in lanes by your call on each: Needs you and Review fill themselves,
 Parked and Done are yours, and running agents sit in a narrow strip. The

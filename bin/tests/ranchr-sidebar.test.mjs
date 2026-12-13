@@ -16,7 +16,7 @@ function element() {
   return proxy;
 }
 
-function setup({ scope = "all", spaces = [], machines = [], agents = [] } = {}) {
+function setup({ spaces = [], machines = [], agents = [], terminals = [], sharedState = new Map(), width = 300, board = false } = {}) {
   const called = [];
   let order;
   let notified = 0;
@@ -25,18 +25,19 @@ function setup({ scope = "all", spaces = [], machines = [], agents = [] } = {}) 
     { View: class {}, div: element, h_flex: element, v_flex: element, svg: element,
       Button: { new: (id) => element().id(id) }, Checkbox: { new: (id) => element().id(id) },
       Popover: { new: (id) => element().id(id) },
-      spaces: () => spaces, machines: () => machines, agents: () => agents, terminals: () => [],
-      shared: () => scope, setAgentOrder: (next) => { order = Array.from(next); },
+      spaces: () => spaces, machines: () => machines, agents: () => agents, terminals: () => terminals,
+      layout: () => ({ children: [{ id: "sidebar", size: { px: width } }, { id: "center", active: board ? "board" : "main" }] }),
+      shared: (key) => sharedState.get(key), setShared: (key, value) => sharedState.set(key, value), setAgentOrder: (next) => { order = Array.from(next); },
       run: (name, args) => called.push([name, { ...args }]) },
   );
   const mod = new Ranchr();
   mod.folded = new Set();
-  const running = { auto: ["working"] }, blocked = { auto: ["blocked"] };
-  mod.config = { lanes: [blocked, running] };
-  mod.laneFor = (a) => a.status === "blocked" ? blocked : running;
-  mod.agentCard = (_t, a) => element().id(`card-${a.address}`);
-  mod.agentRow = (_t, a) => element().id(`row-${a.address}`);
+  const running = { auto: ["working"] }, blocked = { auto: ["blocked"] }, review = { auto: ["finished"] }, parked = { auto: [] };
+  mod.config = { lanes: [blocked, review, parked, running] };
+  mod.laneFor = (a, term) => term?.parked ? parked : a.status === "blocked" ? blocked : a.status === "done" ? review : running;
+  mod.agentCard = (_t, a, _byAddress, _kids, opts) => element().id(`card-${a.address}`).on_click(opts.onClick);
   const click = (node) => {
+    assert.notEqual(node.props.disabled?.[0], true);
     let stopped = false;
     node.props.on_click[0]({}, { notify: () => { notified++; }, stop_propagation: () => { stopped = true; } });
     return stopped;
@@ -61,66 +62,167 @@ const local = { id: "s1", name: "Project", machine: null, active: true };
 const remote = { id: "remote/s1", name: "Project", machine: "remote" };
 const agent = (space, address, props = {}) => ({ space: space.id, space_name: space.name, address, status: "working", pinned: false, seq: 1, ...props });
 
-test("All groups matching space names independently and keeps visible cards first in navigation", () => {
-  const { mod, click, order } = setup({ spaces: [local, remote], agents: [
-    agent(remote, "remote/t1", { status: "blocked" }), agent(local, "t1", { status: "blocked" }),
+const hosts = [{ name: null, layout: "ready" }, { name: "remote", layout: "ready" }];
+
+test("each space is listed once, and its chevron opens agents without selecting the space", () => {
+  const { mod, click, called, order } = setup({ spaces: [local, remote], machines: hosts, agents: [
+    agent(remote, "remote/t1", { status: "blocked" }),
+    agent(local, "t1", { status: "blocked" }),
     agent(local, "t2", { pinned: true }),
   ] });
-  const render = () => mod.renderAgents({});
+  const render = () => mod.renderSidebar({});
   let node = render();
-  assert.ok(texts(find(node, "sec-agent-space-s1")).includes("Project"));
-  assert.ok(texts(find(node, "sec-agent-space-remote/s1")).includes("Project · remote"));
-  assert.deepEqual(order(), ["t2", "t1", "remote/t1"]);
-  click(find(node, "sec-agent-space-s1"));
+  assert.ok(find(node, "card-t1"));
+  assert.equal(find(node, "card-remote/t1"), undefined);
+  assert.equal(texts(node).filter((s) => s === "Project").length, 2);
+  click(find(node, "fold-remote/s1"));
   node = render();
+  assert.deepEqual(called, []);
+  assert.ok(find(node, "card-remote/t1"));
+  assert.deepEqual(order(), ["t2", "t1", "remote/t1"]);
+  click(find(node, "fold-s1"));
+  assert.equal(find(render(), "card-t1"), undefined);
+  assert.deepEqual(order(), ["remote/t1", "t2", "t1"]);
+  const title = find(render(), "sp-remote/s1");
+  assert.deepEqual(title.props.tab_stop, [true]);
+  assert.deepEqual(title.props.accessibility_label, ["Open space Project, remote, 1 need you"]);
+  click(title); // Native Button activation also handles keyboard and assistive input.
+  assert.deepEqual(called, [["space.select", { id: "remote/s1" }]]);
+});
+
+test("bulk folds persist, leave the selected pane alone, and apply only to selected machines", () => {
+  const empty = { ...local, id: "s2", active: false };
+  const sharedState = new Map();
+  const options = { spaces: [local, empty, remote], machines: hosts, sharedState, agents: [
+    agent(local, "t1", { focused: true, status: "blocked" }),
+    agent(local, "t2", { status: "done" }),
+    agent(local, "t3", { status: "done" }),
+    agent(local, "t4", { status: "blocked" }),
+    agent(remote, "remote/t1"),
+  ], terminals: [{ address: "t3", parked: true }, { address: "t4", parked: true }] };
+  const { mod, click, called } = setup(options);
+  const render = () => mod.renderSidebar({});
+  assert.equal(find(render(), "fold-s2"), undefined);
+  click(find(render(), "expand-all"));
+  assert.ok(find(render(), "card-remote/t1"));
+  assert.deepEqual(find(render(), "expand-all").props.disabled, [true]);
+  mod.selectedMachines = new Set([null]);
+  click(find(render(), "collapse-all"));
+  const restarted = setup(options);
+  const node = restarted.mod.renderSidebar({});
   assert.equal(find(node, "card-t1"), undefined);
   assert.ok(find(node, "card-remote/t1"));
-  assert.deepEqual(order(), ["remote/t1", "t2", "t1"]);
-  click(find(node, "sec-agent-space-s1"));
+  assert.deepEqual(restarted.order(), ["remote/t1", "t1", "t2", "t4", "t3"]);
+  assert.equal(find(node, "sp-s1").props.tooltip[0], "Project: 1 need you, 1 new review");
+  assert.ok(texts(find(node, "sp-s1")).includes("!"));
+  assert.deepEqual(called, []);
+});
+
+test("navigation lists visible agents, then folded agents, then filtered agents", () => {
+  const folded = { ...remote, id: "remote/s2" };
+  const { mod, order } = setup({ spaces: [local, remote, folded], machines: hosts,
+    agents: [agent(local, "t1"), agent(folded, "remote/t2"), agent(remote, "remote/t1")],
+    sharedState: new Map([["ranchr.space-folds", { [remote.id]: true }]]) });
+  mod.selectedMachines = new Set(["remote"]);
+  const node = mod.renderSidebar({});
+  assert.ok(find(node, "card-remote/t1"));
+  assert.equal(find(node, "card-remote/t2"), undefined);
+  assert.equal(find(node, "sp-s1"), undefined);
+  assert.deepEqual(order(), ["remote/t1", "remote/t2", "t1"]);
+});
+
+test("pinned-only filters cards but preserves space rows, attention, and navigation", () => {
+  const quiet = { ...local, id: "s2", active: false };
+  const { mod, click, order } = setup({ spaces: [local, quiet], machines: [hosts[0]],
+    agents: [agent(local, "t1", { status: "blocked" }), agent(local, "t2", { pinned: true }), agent(quiet, "t3")] });
+  const render = () => mod.renderSidebar({ selected: "selected" });
+  assert.equal(find(render(), "pinned-only").props.bg, undefined);
+  click(find(render(), "pinned-only"));
+  const node = render();
+  assert.deepEqual(find(node, "pinned-only").props.selected, [true]);
+  assert.deepEqual(find(node, "pinned-only").props.bg, ["selected"]);
+  assert.ok(find(node, "card-t2"));
+  assert.equal(find(node, "card-t1"), undefined);
+  assert.ok(find(node, "sp-s2"));
+  assert.equal(find(node, "fold-s2"), undefined);
+  assert.ok(texts(find(node, "sp-s1")).includes("!"));
+  assert.deepEqual(order(), ["t2", "t1", "t3"]);
+  click(find(node, "pinned-only"));
   assert.ok(find(render(), "card-t1"));
 });
 
-test("This space still shows local cards and urgent agents elsewhere", () => {
-  const { mod, order } = setup({ scope: "space", spaces: [local, remote], agents: [
-    agent(local, "t1"), agent(remote, "remote/t1", { status: "blocked" }), agent(remote, "remote/t2"),
-  ] });
-  const node = mod.renderAgents({});
-  assert.ok(find(node, "sec-elsewhere"));
-  assert.ok(find(node, "card-t1"));
-  assert.ok(find(node, "row-remote/t1"));
-  assert.equal(find(node, "card-remote/t2"), undefined);
-  assert.deepEqual(order(), ["remote/t1", "t1"]);
+test("pinned-only shows an empty message and can always be turned off", () => {
+  const { mod, click } = setup({ spaces: [local], machines: [hosts[0]], agents: [agent(local, "t1")] });
+  const render = () => mod.renderSidebar({});
+  click(find(render(), "pinned-only"));
+  assert.ok(texts(render()).includes("No pinned agents on shown machines."));
+  click(find(render(), "pinned-only"));
+  assert.ok(find(render(), "card-t1"));
 });
 
-test("Spaces groups all machines by default, with independent collapse and per-host actions", () => {
-  const { mod, click, mouse, called } = setup({ spaces: [local, remote], machines: [
+test("the tight toolbar gives the controls priority over its title", () => {
+  const render = (width) => setup({ width, spaces: [local], machines: [hosts[0]] }).mod.renderSidebar({});
+  const compact = render(160);
+  assert.equal(find(compact, "spaces-heading"), undefined);
+  for (const id of ["machine-filter-trigger", "expand-all", "collapse-all", "pinned-only", "machine-null-new"]) {
+    assert.ok(find(compact, id), id);
+  }
+  assert.ok(find(render(220), "spaces-heading"));
+  for (const node of [compact, render(300)]) {
+    const dropdown = find(node, "machine-filter-trigger");
+    assert.equal(dropdown.props.bg, undefined);
+    assert.ok(find(dropdown, "machine-caret"));
+  }
+  const folds = find(compact, "bulk-folds");
+  assert.deepEqual(folds.nodes.map((button) => button.props.id[0]), ["expand-all", "collapse-all"]);
+  const toolbar = compact.nodes.find((node) => node.nodes.includes(folds));
+  assert.equal(toolbar.nodes.at(-2), find(compact, "pinned-only"));
+  assert.equal(toolbar.nodes.at(-1), folds);
+  assert.equal(folds.nodes[0].nodes[0].props.size[0], 11);
+  assert.equal(find(compact, "pinned-only").nodes[0].props.size[0], 14);
+});
+
+test("agent clicks return from the board to the focused pane, even in another space", () => {
+  const { mod, click, called } = setup({ spaces: [local, remote], machines: hosts, board: true,
+    agents: [agent(remote, "remote/t1", { pane: "remote/p1" })] });
+  click(find(mod.renderSidebar({}), "fold-remote/s1"));
+  click(find(mod.renderSidebar({}), "card-remote/t1"));
+  assert.deepEqual(called, [
+    ["layout.select", { stack: "center", child: "main" }], ["pane.focus", { pane: "remote/p1" }],
+  ]);
+});
+
+test("the compact rail can reopen the full sidebar", () => {
+  const { mod, click, called } = setup({ width: 76, sharedState: new Map([["sidebar.width", 220]]) });
+  const node = mod.renderSidebar({});
+  assert.equal(find(node, "machine-filter"), undefined);
+  click(find(node, "open-sidebar"));
+  assert.deepEqual(called, [["layout.resize", { id: "sidebar", px: 220 }]]);
+});
+
+test("Spaces groups all machines by default, with non-collapsible headings and per-host actions", () => {
+  const { mod, click, called } = setup({ spaces: [local, remote], machines: [
     { name: null, layout: "ready" }, { name: "remote", layout: "ready" },
     { name: "offline", layout: "unavailable" }, { name: "loading", layout: "loading" },
     { name: "empty", layout: "ready" },
   ] });
-  const render = () => mod.renderSpaces({});
+  const render = () => mod.renderSidebar({});
   let node = render();
   assert.ok(find(node, "sp-remote/s1"));
-  assert.ok(texts(find(node, "sec-machine-null")).includes("This machine"));
+  assert.ok(texts(find(node, "machine-null")).includes("This machine"));
   assert.ok(texts(node).includes("Spaces unavailable"));
   assert.ok(texts(node).includes("Loading spaces…"));
   assert.ok(texts(node).includes("No spaces yet."));
   assert.equal(find(node, 'machine-"offline"-new'), undefined);
   assert.equal(find(node, 'machine-"loading"-new'), undefined);
-  assert.ok(click(find(node, "machine-null-new")));
-  assert.ok(click(find(node, 'machine-"remote"-new')));
-  mouse(find(node, "sp-remote/s1"), "down");
-  mouse(find(node, "sp-remote/s1"), "up");
+  click(find(node, "machine-null-new"));
+  click(find(node, 'machine-"remote"-new'));
+  click(find(node, "sp-remote/s1"));
   assert.deepEqual(called, [
     ["space.new", { machine: "" }], ["space.new", { machine: "remote" }],
     ["space.select", { id: "remote/s1" }],
   ]);
-  click(find(node, 'sec-machine-"remote"'));
-  node = render();
-  assert.equal(find(node, "sp-remote/s1"), undefined);
-  assert.ok(find(node, "sp-s1"));
-  click(find(node, 'sec-machine-"remote"'));
-  assert.ok(find(render(), "sp-remote/s1"));
+  assert.equal(find(node, 'machine-"remote"').props.on_click, undefined);
 });
 
 test("Dragging a space moves it within its machine and Agents follows the resulting model order", () => {
@@ -130,18 +232,18 @@ test("Dragging a space moves it within its machine and Agents follows the result
     { name: null, layout: "ready" }, { name: "remote", layout: "ready" },
   ], agents: [agent(remote, "remote/t1"), agent(second, "remote/t2")] });
   mod.selectedMachines = new Set(["remote"]);
-  let node = mod.renderSpaces({});
+  let node = mod.renderSidebar({});
   mouse(find(node, "sp-remote/s1"), "down");
   mouse(find(node, "sp-remote/s2"), "move");
-  node = mod.renderSpaces({});
+  node = mod.renderSidebar({});
   assert.ok(find(node, "sp-remote/s2").nodes.some((child) => child.props?.bottom));
   mouse(find(node, "sp-remote/s2"), "up");
   assert.deepEqual(called, [["space.move", { id: "remote/s1", index: 3 }]]);
   spaces.splice(1, 2, second, remote); // The app publishes the new order after the move.
-  mod.renderAgents({});
+  mod.renderSidebar({});
   assert.deepEqual(order(), ["remote/t2", "remote/t1"]);
   mod.selectedMachines = null;
-  node = mod.renderSpaces({});
+  node = mod.renderSidebar({});
   mouse(find(node, "sp-remote/s1"), "down");
   mouse(find(node, "sp-s1"), "move");
   mouse(find(node, "sp-s1"), "up");
@@ -154,7 +256,7 @@ test("Machine filter warns about login, even before the remote layout is listed"
     { name: "offline", layout: "unavailable" },
   ] });
   mod.machineStates = new Map([["remote", "needs_login"]]);
-  const node = mod.renderSpaces({});
+  const node = mod.renderSidebar({});
   assert.ok(texts(find(node, 'machine-option-"remote"')).includes("Needs login"));
   assert.ok(texts(find(node, 'machine-option-"waiting"')).includes("Loading…"));
   assert.ok(texts(find(node, 'machine-option-"offline"')).includes("Unavailable"));
@@ -165,8 +267,7 @@ test("Machine filter supports none, individual checkboxes, and all; one host is 
   const { mod, click } = setup({ spaces: [local, remote], machines: [
     { name: null, layout: "ready" }, { name: "remote", layout: "ready" },
   ] });
-  const render = () => mod.renderSpaces({});
-  click(find(render(), 'sec-machine-"remote"')); // A collapsed group must not hide a sole selection.
+  const render = () => mod.renderSidebar({});
   click(find(render(), "machine-none"));
   let node = render();
   assert.ok(texts(node).includes("No machines selected."));
@@ -175,12 +276,12 @@ test("Machine filter supports none, individual checkboxes, and all; one host is 
   change('machine-option-"remote"', true);
   node = render();
   assert.ok(find(node, "sp-remote/s1"));
-  assert.equal(find(node, 'sec-machine-"remote"'), undefined);
+  assert.equal(find(node, 'machine-"remote"'), undefined);
   assert.equal(find(node, "sp-s1"), undefined);
   assert.equal(find(node, 'machine-option-"remote"').props.checked[0], true);
   change("machine-option-null", true);
-  assert.ok(find(render(), "sec-machine-null"));
-  assert.ok(find(render(), 'sec-machine-"remote"'));
+  assert.ok(find(render(), "machine-null"));
+  assert.ok(find(render(), 'machine-"remote"'));
   change("machine-option-null", false);
   assert.equal(find(render(), "sp-s1"), undefined);
   click(find(render(), "machine-all"));
