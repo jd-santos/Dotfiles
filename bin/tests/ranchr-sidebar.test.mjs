@@ -65,29 +65,41 @@ const agent = (space, address, props = {}) => ({ space: space.id, space_name: sp
 const hosts = [{ name: null, layout: "ready" }, { name: "remote", layout: "ready" }];
 
 test("each space is listed once, and its chevron opens agents without selecting the space", () => {
-  const { mod, click, called, order } = setup({ spaces: [local, remote], machines: hosts, agents: [
+  const spaces = [{ ...local }, { ...remote }];
+  const { mod, click, called, order } = setup({ spaces, machines: hosts, agents: [
     agent(remote, "remote/t1", { status: "blocked" }),
     agent(local, "t1", { status: "blocked" }),
     agent(local, "t2", { pinned: true }),
   ] });
   const render = () => mod.renderSidebar({});
   let node = render();
-  assert.ok(find(node, "card-t1"));
+  assert.equal(find(node, "card-t1"), undefined, "even the active space starts folded");
   assert.equal(find(node, "card-remote/t1"), undefined);
   assert.equal(texts(node).filter((s) => s === "Project").length, 2);
-  click(find(node, "fold-remote/s1"));
+  assert.equal(click(find(node, "fold-s1")), true);
+  assert.equal(click(find(render(), "fold-remote/s1")), true);
   node = render();
   assert.deepEqual(called, []);
+  assert.ok(find(node, "card-t1"));
   assert.ok(find(node, "card-remote/t1"));
   assert.deepEqual(order(), ["t2", "t1", "remote/t1"]);
-  click(find(node, "fold-s1"));
-  assert.equal(find(render(), "card-t1"), undefined);
-  assert.deepEqual(order(), ["remote/t1", "t2", "t1"]);
-  const title = find(render(), "sp-remote/s1");
+  spaces[0].active = false;
+  spaces[1].active = true;
+  node = render();
+  assert.ok(find(node, "card-t1"), "switching focus leaves the previous space expanded");
+  assert.ok(find(node, "card-remote/t1"));
+  click(find(node, "fold-remote/s1"));
+  node = render();
+  assert.ok(find(node, "card-t1"));
+  assert.equal(find(node, "card-remote/t1"), undefined, "the active space can stay folded");
+  assert.deepEqual(order(), ["t2", "t1", "remote/t1"]);
+  assert.deepEqual(called, []);
+  const title = find(node, "sp-remote/s1");
   assert.deepEqual(title.props.tab_stop, [true]);
   assert.deepEqual(title.props.accessibility_label, ["Open space Project, remote, 1 need you"]);
   click(title); // Native Button activation also handles keyboard and assistive input.
   assert.deepEqual(called, [["space.select", { id: "remote/s1" }]]);
+  assert.equal(find(render(), "card-remote/t1"), undefined);
 });
 
 test("bulk folds persist, leave the selected pane alone, and apply only to selected machines", () => {
@@ -103,11 +115,12 @@ test("bulk folds persist, leave the selected pane alone, and apply only to selec
   const { mod, click, called } = setup(options);
   const render = () => mod.renderSidebar({});
   assert.equal(find(render(), "fold-s2"), undefined);
-  click(find(render(), "expand-all"));
+  assert.equal(click(find(render(), "expand-all")), true);
+  assert.ok(find(render(), "card-t1"));
   assert.ok(find(render(), "card-remote/t1"));
   assert.deepEqual(find(render(), "expand-all").props.disabled, [true]);
   mod.selectedMachines = new Set([null]);
-  click(find(render(), "collapse-all"));
+  assert.equal(click(find(render(), "collapse-all")), true);
   const restarted = setup(options);
   const node = restarted.mod.renderSidebar({});
   assert.equal(find(node, "card-t1"), undefined);
@@ -134,6 +147,7 @@ test("navigation lists visible agents, then folded agents, then filtered agents"
 test("pinned-only filters cards but preserves space rows, attention, and navigation", () => {
   const quiet = { ...local, id: "s2", active: false };
   const { mod, click, order } = setup({ spaces: [local, quiet], machines: [hosts[0]],
+    sharedState: new Map([["ranchr.space-folds", { [local.id]: true }]]),
     agents: [agent(local, "t1", { status: "blocked" }), agent(local, "t2", { pinned: true }), agent(quiet, "t3")] });
   const render = () => mod.renderSidebar({ selected: "selected" });
   assert.equal(find(render(), "pinned-only").props.bg, undefined);
@@ -157,6 +171,7 @@ test("pinned-only shows an empty message and can always be turned off", () => {
   click(find(render(), "pinned-only"));
   assert.ok(texts(render()).includes("No pinned agents on shown machines."));
   click(find(render(), "pinned-only"));
+  click(find(render(), "fold-s1"));
   assert.ok(find(render(), "card-t1"));
 });
 
@@ -186,6 +201,7 @@ test("agent clicks return from the board to the focused pane, even in another sp
   const { mod, click, called } = setup({ spaces: [local, remote], machines: hosts, board: true,
     agents: [agent(remote, "remote/t1", { pane: "remote/p1" })] });
   click(find(mod.renderSidebar({}), "fold-remote/s1"));
+  assert.deepEqual(called, [], "disclosure does not leave the board or focus an agent");
   click(find(mod.renderSidebar({}), "card-remote/t1"));
   assert.deepEqual(called, [
     ["layout.select", { stack: "center", child: "main" }], ["pane.focus", { pane: "remote/p1" }],

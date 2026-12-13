@@ -503,10 +503,7 @@ export default class Ranchr extends View {
       .on_click((_e, cx) => { cx.stop_propagation(); this.openCall(a, lane); })
       .child(this.callMark(t, lane, a) ?? div().size(7));
     const pin = this.sidebarButton(t, `pin-${a.address}`, a.pinned ? "Unpin agent" : "Pin agent", `${ICONS}/pin.svg`,
-      (_e, cx) => {
-        cx.stop_propagation();
-        run("terminal.pin", { terminal: a.address, pinned: !a.pinned });
-      }, { selected: Boolean(a.pinned) }).size(21);
+      () => run("terminal.pin", { terminal: a.address, pinned: !a.pinned }), { selected: Boolean(a.pinned) }).size(21);
     return this.card(t, {
       id: `ag-${a.address}`,
       rule: mine ? (lane.tone ? t[lane.tone] ?? t.border : t.border) : t[a.status] ?? t.border,
@@ -1399,7 +1396,8 @@ export default class Ranchr extends View {
         .hover((h) => h.bg(t.hover).text_color(t.foreground))
         .focus((h) => h.bg(selected ? t.selected : t.hover).text_color(t.foreground)))
       .tooltip(label).accessibility_label(label)
-      .on_click(action).child(svg(icon).size(fold ? 11 : 14));
+      .on_click((_e, cx) => { cx.stop_propagation(); action(); })
+      .child(svg(icon).size(fold ? 11 : 14));
   }
 
   /** @param {import("gpui-kit").Context} cx */
@@ -1527,7 +1525,7 @@ export default class Ranchr extends View {
         .when(s.active, (el) => el.bg(t.selected))
         .when(!s.active, (el) => el.hover((h) => h.bg(t.hover)))
         .child(matching.length ? this.sidebarButton(t, `fold-${s.id}`, `${open ? "Collapse" : "Expand"} agents in ${s.name}`,
-          `${ICONS}/chevron-${open ? "down" : "right"}.svg`, () => toggle()) : div().w(24).flex_none())
+          `${ICONS}/chevron-${open ? "down" : "right"}.svg`, toggle) : div().w(24).flex_none())
         .child(title),
       ...(open ? [v_flex().flex_none().pl(16).pb(4).gap(4).children(matching.map(({ agent, lane }) =>
         this.agentCard(t, agent, byAddress, kids, { lane, nested: true, onClick: () => this.focusSidebarAgent(agent) })))] : []),
@@ -1571,10 +1569,7 @@ export default class Ranchr extends View {
     const byMachine = new Map(selected.map(({ name }) => [name, list.filter((s) => s.machine === name)]));
     const folds = shared(SPACE_FOLDS_KEY);
     const overrides = new Map(Object.entries(folds && typeof folds === "object" ? folds : {}));
-    const isOpen = (s) => {
-      const open = overrides.get(s.id);
-      return typeof open === "boolean" ? open : s.active;
-    };
+    const isOpen = (s) => overrides.get(s.id) === true;
     const changeFolds = (items, open) => {
       for (const { id } of items) overrides.set(id, open);
       setShared(SPACE_FOLDS_KEY, Object.fromEntries(overrides));
