@@ -91,13 +91,13 @@ jq -e --arg cmd "node \"$fixture/.gemini/antigravity-cli/statusline.mjs\"" '
   .model == "gemini-4-neon-high"
   and .existing == true
   and .statusLine.command == $cmd
-  and .statusLine.stack_with_default == true
+  and .statusLine.stack_with_default == false
 ' "$fixture/.gemini/antigravity-cli/settings.json" >/dev/null
 [[ "$(stat -f %Lp "$fixture/.gemini/antigravity-cli/settings.json")" == 600 ]]
 
 printf '%s\n' '{"statusLine":{"enabled":false},"localOnly":"yes"}' > "$fixture/.gemini/antigravity-cli/settings.local.json"
 HOME="$fixture" "$script" >/dev/null
-jq -e '.model == "gemini-4-neon-high" and .statusLine.enabled == false and .statusLine.stack_with_default == true and .localOnly == "yes"' "$fixture/.gemini/antigravity-cli/settings.json" >/dev/null
+jq -e '.model == "gemini-4-neon-high" and .statusLine.enabled == false and .statusLine.stack_with_default == false and .localOnly == "yes"' "$fixture/.gemini/antigravity-cli/settings.json" >/dev/null
 
 agy_before="$(shasum -a 256 "$fixture/.gemini/antigravity-cli/settings.json")"
 printf '%s\n' '{invalid json' > "$fixture/.gemini/antigravity-cli/settings.local.json"
@@ -107,5 +107,16 @@ if HOME="$fixture" "$script" >/dev/null 2>&1; then
 fi
 [[ "$(shasum -a 256 "$fixture/.gemini/antigravity-cli/settings.json")" == "$agy_before" ]]
 rm "$fixture/.gemini/antigravity-cli/settings.local.json"
+
+mkdir -p "$fixture/.gemini/config"
+printf '%s\n' '{"mcpServers":{"custom":{"command":"my-mcp"}}}' > "$fixture/.gemini/config/mcp_config.json"
+HOME="$fixture" "$script" >/dev/null
+jq -e '.mcpServers.custom.command == "my-mcp" and .mcpServers.svelte.command == "npx" and .mcpServers.xcode.command == "xcrun"' "$fixture/.gemini/config/mcp_config.json" >/dev/null
+[[ "$(stat -f %Lp "$fixture/.gemini/config/mcp_config.json")" == 600 ]]
+
+printf '%s\n' '{"mcpServers":{"local-only":{"url":"https://example.com/mcp"}}}' > "$fixture/.gemini/config/mcp_config.local.json"
+HOME="$fixture" "$script" >/dev/null
+jq -e '.mcpServers["local-only"].url == "https://example.com/mcp" and .mcpServers.svelte.command == "npx"' "$fixture/.gemini/config/mcp_config.json" >/dev/null
+rm "$fixture/.gemini/config/mcp_config.local.json"
 
 echo 'merge-settings MCP tests passed'
