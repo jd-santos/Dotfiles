@@ -1550,7 +1550,7 @@ export default class Ranchr extends View {
     if (single) return body;
     return [
       h_flex().id(`machine-${JSON.stringify(name)}`).flex_none().items_center().mt(6).pl(5)
-        .child(div().flex_1().min_w(0).truncate().text_size(11).font_medium().text_color(t.dim).tooltip(label).child(label))
+        .child(div().flex_1().min_w(0).truncate().text_size(11).font_medium().text_color(t.accent).tooltip(label).child(label))
         .when(layout === "ready", (el) => el.child(this.newSpaceButton(t, name))),
       ...body,
     ];
