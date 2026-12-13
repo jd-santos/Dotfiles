@@ -96,6 +96,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Fixed
 
+- Apply tracked Pi model ID updates to saved shortlists when running `merge-settings`, without resetting model choices, order, or thinking levels. This updates Codex Astra from 6.2 to 6.3.
 - Expand or collapse Ranchr spaces independently without switching the active space or pane.
 - Pi now launches even when 1Password cannot supply the OpenRouter or Parallel key. Each lookup has a two-second deadline, and a failed lookup leaves any working key intact.
 

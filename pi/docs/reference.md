@@ -75,8 +75,19 @@ restow the package, and verify the generated copies.
 Pi-specific skills live in `.pi/agent/skills/` and install with the `pi` Stow
 package.
 
-`Ctrl+P` cycles the scoped model list. `/model` opens the full selector.
-`/scoped-models` toggles the scoped list interactively.
+`Ctrl+P` cycles the scoped model list. `/model` opens the model picker; use
+`Tab` to switch between scoped and all models. Use `/scoped-models` and
+`Ctrl+S` to save a shortlist locally.
+
+On first setup, `merge-settings` seeds the shortlist from `enabledModels` in the
+base file. On later runs, it keeps the saved selection, including all-models mode,
+unless `localOverrides.enabledModels` supplies a replacement. Both lists receive
+exact ID replacements from the base file's `modelIdUpdates` map. For example,
+`openai-codex/gpt-6.2-astra:high` becomes `openai-codex/gpt-6.3-astra:high`.
+Keep older mappings pointed at the current ID when bumping a model again so
+machines can skip releases. The merge preserves order and does not change
+wildcards, other model IDs, or the default model as part of these replacements.
+`modelIdUpdates` is only used by `merge-settings`; Pi does not read it.
 
 OpenAI shortlist entries use the Codex subscription provider (`openai-codex`), not OpenRouter.
 

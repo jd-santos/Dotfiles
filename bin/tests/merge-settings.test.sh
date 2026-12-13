@@ -38,6 +38,28 @@ HOME="$fixture" "$script" >/dev/null
 jq -e '.enabledModels == ["base-model"] and .packages == ["npm:pi-subagents@0.76.1", "npm:@parallel-web/pi-extension"] and .subagents.defaultModel == "base-child" and .defaultModel == "intentional-local-default" and .lastChangelogVersion == "local-changelog" and .localOnly == true and (.localOverrides == null)' "$fixture/.pi/agent/settings.json" >/dev/null
 rm "$fixture/.pi/agent/settings.local.json"
 
+settings_dir="$fixture/.pi/agent"
+printf '%s\n' '{"enabledModels":["openai-codex/gpt-6.3-astra","base-model"],"modelIdUpdates":{"openai-codex/gpt-6.2-astra":"openai-codex/gpt-6.3-astra"},"packages":["npm:pi-subagents@0.76.1","npm:@parallel-web/pi-extension"]}' > "$settings_dir/settings.base.json"
+printf '%s\n' '{"enabledModels":["local-first","openai-codex/gpt-6.2-astra:high","openrouter/openai/gpt-6.2-astra","openai-codex/gpt-6.*"]}' > "$settings_dir/settings.json"
+for pass in 1 2; do
+  HOME="$fixture" "$script" >/dev/null
+  jq -e '
+    .enabledModels == ["local-first","openai-codex/gpt-6.3-astra:high","openrouter/openai/gpt-6.2-astra","openai-codex/gpt-6.*"]
+    and (has("modelIdUpdates") | not)
+  ' "$settings_dir/settings.json" >/dev/null
+done
+printf '%s\n' '{"localOverrides":{"enabledModels":["openai-codex/gpt-6.2-astra"]}}' > "$settings_dir/settings.local.json"
+HOME="$fixture" "$script" >/dev/null
+jq -e '.enabledModels == ["openai-codex/gpt-6.3-astra"]' "$settings_dir/settings.json" >/dev/null
+rm "$settings_dir/settings.local.json"
+
+printf '%s\n' '{}' > "$settings_dir/settings.json"
+HOME="$fixture" "$script" >/dev/null
+jq -e 'has("enabledModels") | not' "$settings_dir/settings.json" >/dev/null
+rm "$settings_dir/settings.json"
+HOME="$fixture" "$script" >/dev/null
+jq -e '.enabledModels == ["openai-codex/gpt-6.3-astra","base-model"]' "$settings_dir/settings.json" >/dev/null
+
 printf '%s\n' '{"mcpServers":{"svelte":{"exposure":"direct"},"personal-http":{"url":"https://example.com/mcp"}}}' > "$fixture/.pi/agent/mcp.local.json"
 HOME="$fixture" "$script" >/dev/null
 jq -e '.mcpServers.svelte.command == "npx" and .mcpServers.svelte.exposure == "direct" and .mcpServers["personal-http"].url == "https://example.com/mcp"' "$output" >/dev/null
