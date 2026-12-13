@@ -64,7 +64,7 @@ worktree folder on one machine:
 
 Run `merge-settings --herdr-app-only` after changing the base or local overrides.
 Plain `merge-settings` and bootstrap also include Herdr App. The focused option
-does not touch Pi, Claude Code or Zed. The merger honors `HERDR_APP_HOME`, then
+does not touch Pi, Claude Code, Antigravity CLI, or Zed. The merger honors `HERDR_APP_HOME`, then
 `XDG_CONFIG_HOME`; Stow still targets the default path, so custom app homes need
 their base/theme files deployed separately. Keep custom app homes outside this
 checkout; the merger does not enforce that boundary for explicit path overrides.

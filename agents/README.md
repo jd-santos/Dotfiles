@@ -5,8 +5,8 @@ The `agents` Stow package installs the standalone
 `~/.agents`.
 
 The repository is pinned here as a Git submodule at `agents/.agents`. Its
-maintained skills work with Pi, Claude Code, OpenCode, and other tools that
-support the [Agent Skills](https://agentskills.io) format.
+maintained skills work with Pi, Claude Code, Antigravity, OpenCode, and other
+tools that support the [Agent Skills](https://agentskills.io) format.
 
 ## Install
 
@@ -29,8 +29,8 @@ The resulting discovery path is:
 ~/.agents/skills/
 ```
 
-Pi reads that path through `pi/.pi/agent/settings.base.json`. Claude Code and
-OpenCode can use the same Agent Skills-compatible location.
+Pi reads that path through `pi/.pi/agent/settings.base.json`. Claude Code,
+Antigravity, and OpenCode can use the same Agent Skills-compatible location.
 
 ## Clone Dotfiles manually
 
