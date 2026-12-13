@@ -60,11 +60,12 @@ shortcut and installation reference.
 
 ### Pi
 
-Registered by `pi/.pi/agent/extensions/shelf.ts`. On macOS the terminal must send Option as Alt.
+On macOS the terminal must send Option as Alt for the shelf shortcut.
 
 | Shortcut   | Description                                         |
 | ---------- | --------------------------------------------------- |
 | `Option+s` | Open or close the shelf below the editor (`/shelf`) |
+| `Cmd+R` on macOS, `Ctrl+Alt+R` elsewhere | Open or focus the [floating Pi reply reader](pi/README.md#read-long-replies-in-herdr) in Herdr App |
 
 ### Herdr App
 

@@ -63,6 +63,19 @@ Any extension can add a section through `lib/shelf.ts`. [Shelf reference](docs/r
 
 Catppuccin Mocha is the default. Latte, Frappé, Macchiato, Dracula, and the quieter `quiet-ink` palette are available through `/settings`. [Shell details](docs/reference.md#footer) · [Read previews and command hints](docs/reference.md#ui-read-preview-and-slash-shortcuts)
 
+## Read long replies in Herdr
+
+Press **Cmd+R** in a local Pi pane on macOS to open the latest reply without
+resizing your panes. Use the toolbar to copy the Markdown or move the reply
+into a split or tab. Use `/reader off` to disable automatic opening for the
+current session.
+
+![A floating Pi reply over Ranchr, with icons for Copy Markdown, Open in Pane, Open in Tab, and Close.](../herdr/docs/assets/pi-reply-float.png)
+
+*Herdr App 0.1.21 with the Ranchr layout and staged terminal and reply text.*
+
+[Setup and split view](../herdr/docs/app.md#markdown-reader) · [Reader reference](docs/reference.md#herdr-markdown-reader)
+
 ## The permission gate
 
 ![Permission gate recreation with local hotkeys for allow once, session YOLO, deny, and More options, plus a narrower session-scope picker.](docs/assets/permission-gate.svg)

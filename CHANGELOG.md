@@ -8,7 +8,6 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 - Add an `antigravity` Stow package bringing Pi-inspired UI and guardrails to Antigravity CLI: a 2-row Catppuccin Mocha ANSI `statusline.mjs` footer (path, branch, model, 80%-marked context bar, transcript cache hit %, subagents, cost, and rolling summary), `herdr-summary` (detached rolling title/summary worker publishing `antigravity.title` to Herdr Core for Ranchr and updating `/resume` while respecting `/rename`), `turn-ux` (user-only previous-turn receipts, timestamped rules, and 50%/80% context-planning advisories), `format-on-save`, `safety-gate`, global `AGENTS.md` rules, and `settings.base.json` / `mcp_config.base.json` merged by `merge-settings`.
 - Select **View** in Pi's FleetView to open a background subagent's live status and recent transcript in a read-only Herdr App pane.
-- Read long Pi replies in a floating Herdr App reader without resizing your panes. Use `/reader` or Cmd+R on macOS to open it manually. The toolbar copies the full Markdown, and `/read [path]` still opens a split.
 - Open Pi's latest reply or a local Markdown file in a proportional-font Herdr App pane with `/read [path]`. In Ranchr, Cmd-click a recognized local Markdown link to open the same reader.
 - Read long Pi replies in a floating Herdr App reader without resizing your panes. Use `/reader` or Cmd+R on macOS to open it manually. Toolbar icons copy the full Markdown or move the displayed reply into a pane or tab, where you can select excerpts.
 

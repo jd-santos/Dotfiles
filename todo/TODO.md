@@ -58,6 +58,7 @@
   - [ ] Check the float border, Charter, and Copy Markdown in Herdr App
   - [x] Add icon actions to open the displayed reply in a pane or tab, with an in-memory handoff and no reply text in saved view props
   - [ ] Verify both actions in Herdr App: exact reply, correct destination and focus, and reply text isn't restored after restart
+  - [x] Capture the float and split in a staged Ranchr workspace for the docs and PR
   - [ ] Clean up expired float feed files left by abrupt Pi termination; leave active requests untouched
   - [ ] Recheck float drag selection when Herdr supports a dedicated drag handle or fixes selection event routing; selection works in panes and tabs
   - [ ] Explore pane-anchored, per-pane readers using a Herdr App placement API rather than guessed window coordinates

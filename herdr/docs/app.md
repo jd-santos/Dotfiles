@@ -113,7 +113,23 @@ Cloud project on the board; its settings go in the untracked
 Run `./bin/bin/merge-settings --herdr-app-only` to install the reader as a
 whole-directory link. Herdr's module loader rejects individual module symlinks
 that point outside the mod directory, so Stow skips this mod. Run `/reload` in
-Pi, then use `/read` or `/read path/to/file.md`.
+Pi after installing the extension.
+
+- **Cmd+R** on macOS (**Ctrl+Alt+R** elsewhere) or `/reader` opens the latest Pi
+  reply in a float without resizing the terminal panes. Long replies can open
+  automatically; use `/reader off` to turn that off for the current session.
+- The toolbar icons copy the full Markdown, move the displayed reply into a
+  split or tab, or close the float. Press **Esc** to close it when focused.
+- Use `/read` to open the latest reply directly in a split, or `/read path/to/file.md`
+  to open a local file. To select an excerpt in Herdr App 0.1.21, use a pane or
+  tab rather than the float.
+
+![A sample Pi reply in a Ranchr split beside a terminal with the staged conversation.](assets/pi-reply-split.png)
+
+*Herdr App 0.1.21 with the Ranchr layout and staged terminal and reply text.
+See the [floating view](../../pi/README.md#read-long-replies-in-herdr).*
+
+The reply reader is a separate mod and works outside Ranchr too.
 
 In Ranchr, Cmd-click (Ctrl-click on Linux) a recognized local Markdown link
 in a terminal to open a reader pane beside it. To enable the handler on another
