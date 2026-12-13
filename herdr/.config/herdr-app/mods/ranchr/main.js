@@ -254,16 +254,29 @@ const showBoard = (on) => run("layout.select", { stack: "center", child: on ? "b
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").trim();
 const clip = (s, n) => (s && s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
-// Pi's terminal title is generic. Its summary bridge publishes a separate,
-// persistent display label; every agent view uses this same selection rule.
+// Pi and Antigravity have generic or empty terminal titles. Their summary
+// bridges publish separate, persistent display labels; every agent view uses
+// this same selection rule.
+/**
+ * @param {{ app?: string | null, program?: { key?: string, name?: string } }} a
+ */
+function summaryTitleLabel(a) {
+  if (a.app === "pi" || a.program?.key === "pi") return "pi.title";
+  if (a.app === "antigravity" || a.program?.key === "antigravity" || a.program?.key === "agy") {
+    return "antigravity.title";
+  }
+  return null;
+}
+
 /**
  * @param {{ app?: string | null, program?: { key?: string, name?: string }, title?: string, tab_name: string, address: string }} a
  * @param {Record<string, any> | undefined} term
  */
 function agentTitle(a, term) {
-  if (a.app === "pi" || a.program?.key === "pi") {
+  const label = summaryTitleLabel(a);
+  if (label) {
     try {
-      const value = JSON.parse(term?.labels?.["pi.title"] ?? "null");
+      const value = JSON.parse(term?.labels?.[label] ?? "null");
       if (typeof value?.title === "string" && value.title.trim()) {
         return value.title.trim().slice(0, 80);
       }

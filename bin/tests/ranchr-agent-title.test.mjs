@@ -47,6 +47,18 @@ test("other agents retain their own session titles and fallback names", () => {
   assert.equal(agentTitle({ ...claude, title: "" }, {}), "Main");
 });
 
+test("Antigravity cards prefer antigravity.title, ignore stale Pi titles, and show a placeholder", () => {
+  const agy = { ...a, app: "antigravity", program: { key: "antigravity", name: "Antigravity" }, title: "" };
+  const agyLabel = (title) => ({ labels: { "antigravity.title": JSON.stringify({ title }) } });
+  assert.equal(agentTitle(agy, agyLabel("Wire Antigravity summaries")), "Wire Antigravity summaries");
+  assert.equal(agentTitle({ ...agy, app: null, program: { key: "agy", name: "Antigravity" } }, agyLabel("Resume work")), "Resume work");
+  assert.equal(agentTitle(agy, label("Stale Pi summary")), "Awaiting summary");
+  assert.equal(agentTitle(a, agyLabel("Stale Antigravity summary")), "Awaiting summary");
+  for (const term of [undefined, {}, { labels: { "antigravity.title": "broken" } }, agyLabel(""), agyLabel("  ")]) {
+    assert.equal(agentTitle(agy, term), "Awaiting summary");
+  }
+});
+
 test("the card keeps a 20px header logo, summary title and footer metadata", () => {
   const mod = new Ranchr();
   mod.width = 320;

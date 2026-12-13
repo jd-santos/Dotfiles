@@ -39,13 +39,15 @@ Each card shows:
 2. What it reports it is doing now, up to two lines.
 3. Its space and tab, helpers it started, and its turn.
 
-Pi cards use the generated conversation short title, not Pi's terminal title
-(`Pi - …`). The `herdr-jd.ts` Pi extension publishes it to the Core terminal's
-`pi.title` label as JSON with `title`. Titles do not expire, including titles
-already published by an older bridge. Manual `/summary <text>` overrides the
-title; `/summary clear` removes it. Missing or invalid titles show **Awaiting
-summary**. Other agents keep their own session titles. The same selection applies
-to the board and compact agent rows.
+Pi and Antigravity cards use their generated conversation short titles instead
+of generic or empty terminal titles (`Pi - …`). Pi's `herdr-jd.ts` extension
+publishes to the Core terminal's `pi.title` label, and Antigravity's
+`herdr-summary` plugin publishes to `antigravity.title`, each as JSON with
+`title`. Titles do not expire, including titles already published by an older
+bridge. Manual `/summary <text>` (Pi) or `/rename <text>` (Antigravity)
+overrides the title; `/summary clear` removes it in Pi. Missing or invalid
+titles show **Awaiting summary**. Other agents keep their own session titles.
+The same selection applies to the board and compact agent rows.
 
 After updating the Pi bridge, run `/reload` in each running Pi session to
 publish its stored title. No new summary-model call is needed. The label stays
