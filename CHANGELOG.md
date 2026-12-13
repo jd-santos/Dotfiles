@@ -43,6 +43,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Changed
 
+- Replace GPT-6.2 Astra with GPT-6.3 Astra in Pi's Codex model shortlist. The default remains GPT-6.2 Sol.
 - Group Ranchr's Files, Changes, Todo, and Board actions apart from the scrolling tabs. Show those actions as icons with hover labels.
 - Rename the Card File mod, layout, theme, and source helpers to Ranchr. See the [upgrade steps](herdr/docs/app.md#ranchr-layout) for local config and custom sources.
 - Keep Pi's conversation titles in Herdr App after Pi exits. A replacement session publishes its own title or clears the old one if it has none.

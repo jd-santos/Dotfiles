@@ -83,7 +83,7 @@ OpenAI shortlist entries use the Codex subscription provider (`openai-codex`), n
 Scoped model cycle:
 
 - `openai-codex/gpt-6.2-sol`
-- `openai-codex/gpt-6.2-astra`
+- `openai-codex/gpt-6.3-astra`
 - `openai-codex/gpt-6.1-terra`
 - `openai-codex/gpt-6-luna`
 - `openrouter/z-ai/glm-5.3-flash`
