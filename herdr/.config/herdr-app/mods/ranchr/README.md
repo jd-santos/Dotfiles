@@ -6,6 +6,8 @@ spaces and nests agent cards under each space. The side panel to the right holds
 sources (plugins). **Board** shows your agents in lanes, in place of the
 terminals.
 
+![Ranchr demo with agent cards nested under local and remote spaces, a terminal, and the Todo panel.](../../../../docs/assets/ranchr-demo.png)
+
 The `ranchr` layout uses it, with the `ranchr` theme. Switch with
 `ctrl-shift-l` or `herdr-app do layout.switch '{"name":"ranchr"}'`. Open the
 panel from **Files**, **Changes** or **Todo** in the tab bar. A divider separates
@@ -16,6 +18,10 @@ its label.
 It affects only layouts that use it. See the [Apache-2.0 license](../../../../docs/licenses/herdr-app-LICENSE).
 
 ## Spaces and machines
+
+[See the sidebar up close](../../../../docs/assets/ranchr-sidebar.png). In the
+sample, both machines have a **Reading list** space, and **Documentation**
+keeps its review badge while folded.
 
 The machine dropdown in **Spaces** shows all machines by default. Check the
 machines you want to see, or use **Select all** and **Select none**. With one
