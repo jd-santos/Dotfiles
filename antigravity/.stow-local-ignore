@@ -20,13 +20,15 @@ _darcs
 \.DS_Store$
 
 # ── Repo meta-files (belong in the repo, not symlinked into ~) ───────────────
-^README\.md$
-^AGENTS\.md$
-^LICENSE$
-^docs$
-^tests$
-^todo$
+# Prefix with '/' so Stow only matches at package root (allowing .gemini/config/rules/AGENTS.md).
+^/README\.md$
+^/AGENTS\.md$
+^/LICENSE$
+^/docs$
+^/tests$
+^/todo$
 ^\.stow-local-ignore$
 
-# Antigravity CLI writes live settings; only the base belongs in Stow.
+# Antigravity CLI writes live settings and MCP config; only the base files belong in Stow.
 (^|/)\.gemini/antigravity-cli/settings(\.local)?\.json$
+(^|/)\.gemini/config/mcp_config(\.local)?\.json$

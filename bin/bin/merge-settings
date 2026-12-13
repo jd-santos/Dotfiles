@@ -13,6 +13,8 @@
 #   ~/.claude/settings.json (Claude Code writes it; the tracked base merges into it)
 #   ~/.gemini/antigravity-cli/settings.local.json (overrides shared defaults)
 #   ~/.gemini/antigravity-cli/settings.json (Antigravity CLI writes it; base + local merge into it)
+#   ~/.gemini/config/mcp_config.local.json (overrides shared Antigravity MCP servers)
+#   ~/.gemini/config/mcp_config.json (Antigravity writes it; base + local merge into it)
 #
 # Zed local keys win on conflict. Pi keeps shared keys managed by the tracked
 # base file so stale local values cannot hide shared updates. Put intentional Pi
@@ -517,3 +519,56 @@ merge_antigravity_settings() {
 }
 
 merge_antigravity_settings
+
+merge_antigravity_mcp() {
+  local label="Antigravity MCP"
+  local cfg_home="$HOME/.gemini/config"
+  local base
+  base="$(base_path "$cfg_home/mcp_config.base.json" "antigravity/.gemini/config/mcp_config.base.json")"
+  local local_file="$cfg_home/mcp_config.local.json"
+  local output="$cfg_home/mcp_config.json"
+  local tmp
+
+  if [[ ! -f "$base" ]]; then
+    echo "⚠  $label: base not found at $base, skipping"
+    return
+  fi
+  if [[ -L "$cfg_home" ]]; then
+    echo "$label: $cfg_home must be a real directory; restow with --no-folding" >&2
+    return 1
+  fi
+  if [[ -L "$output" || -d "$output" || ( -e "$output" && ! -f "$output" ) ]]; then
+    echo "$label: $output must be a regular file" >&2
+    return 1
+  fi
+  if [[ ( -e "$local_file" || -L "$local_file" ) && ! -f "$local_file" ]]; then
+    echo "$label: $local_file must be a regular file" >&2
+    return 1
+  fi
+
+  mkdir -p "$cfg_home"
+  tmp="$(mktemp "$output.XXXXXX")"
+  if ! jq -n \
+    --slurpfile base "$base" \
+    --slurpfile current <(if [[ -f "$output" ]]; then cat "$output"; else echo '{}'; fi) \
+    --slurpfile overrides <(if [[ -f "$local_file" ]]; then cat "$local_file"; else echo '{}'; fi) '
+      if all([$base, $current, $overrides][]; length == 1 and (.[0] | type == "object"))
+      then $current[0] * $base[0] * $overrides[0]
+      else error("Antigravity MCP config files must each contain one JSON object") end
+    ' > "$tmp"; then
+    rm "$tmp"
+    return 1
+  fi
+
+  if [[ -f "$output" ]] && cmp -s "$output" "$tmp"; then
+    rm "$tmp"
+    chmod 600 "$output"
+    echo "✓  $label: mcp_config.json already up to date"
+    return
+  fi
+  chmod 600 "$tmp"
+  mv -f "$tmp" "$output"
+  echo "✓  $label: merged existing + base + local → mcp_config.json"
+}
+
+merge_antigravity_mcp
