@@ -1,5 +1,6 @@
 ---
 status: active
+pr: https://github.com/jd-santos/Dotfiles/pull/77
 ---
 
 # Unify the Ranchr sidebar
@@ -25,6 +26,10 @@ repeats the same groups and divides the available scroll area.
 - [ ] Verify pointer and keyboard activation, fold controls, pinning, and drag
   ordering in Herdr with real agents on multiple machines. Also check the
   machine picker's **Needs login** badge.
+
+See the [full-window demo](../../../herdr/docs/assets/ranchr-demo.png) and
+[sidebar close-up](../../../herdr/docs/assets/ranchr-sidebar.png) captured
+with sample data for the README and PR.
 
 Validation: 29 Ranchr JavaScript tests, including Antigravity titles, and
 `herdr-app check` pass on the updated base. In the
