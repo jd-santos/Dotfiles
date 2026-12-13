@@ -84,4 +84,28 @@ if HOME="$fixture" "$script" >/dev/null 2>&1; then
 fi
 rmdir "$output"
 
+mkdir -p "$fixture/.gemini/antigravity-cli"
+printf '%s\n' '{"model":"gemini-4-neon-high","existing":true}' > "$fixture/.gemini/antigravity-cli/settings.json"
+HOME="$fixture" "$script" >/dev/null
+jq -e --arg cmd "node \"$fixture/.gemini/antigravity-cli/statusline.mjs\"" '
+  .model == "gemini-4-neon-high"
+  and .existing == true
+  and .statusLine.command == $cmd
+  and .statusLine.stack_with_default == true
+' "$fixture/.gemini/antigravity-cli/settings.json" >/dev/null
+[[ "$(stat -f %Lp "$fixture/.gemini/antigravity-cli/settings.json")" == 600 ]]
+
+printf '%s\n' '{"statusLine":{"enabled":false},"localOnly":"yes"}' > "$fixture/.gemini/antigravity-cli/settings.local.json"
+HOME="$fixture" "$script" >/dev/null
+jq -e '.model == "gemini-4-neon-high" and .statusLine.enabled == false and .statusLine.stack_with_default == true and .localOnly == "yes"' "$fixture/.gemini/antigravity-cli/settings.json" >/dev/null
+
+agy_before="$(shasum -a 256 "$fixture/.gemini/antigravity-cli/settings.json")"
+printf '%s\n' '{invalid json' > "$fixture/.gemini/antigravity-cli/settings.local.json"
+if HOME="$fixture" "$script" >/dev/null 2>&1; then
+  echo 'Expected invalid Antigravity CLI settings override to fail' >&2
+  exit 1
+fi
+[[ "$(shasum -a 256 "$fixture/.gemini/antigravity-cli/settings.json")" == "$agy_before" ]]
+rm "$fixture/.gemini/antigravity-cli/settings.local.json"
+
 echo 'merge-settings MCP tests passed'

@@ -6,6 +6,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Added
 
+- Add an `antigravity` Stow package with the `herdr-summary` plugin, a stacked `statusline.mjs` footer, and shared `settings.base.json` merged by `merge-settings`. The plugin runs detached on `SessionStart` and `Stop` to generate rolling short titles and 8-15 word summaries (OpenRouter primary with OpenAI fallback and 1Password `op://` support), publishes titles to Herdr Core via `antigravity.title` for Ranchr cards, and updates Antigravity's conversation title for `/resume` while respecting manual `/rename` edits.
 - Select **View** in Pi's FleetView to open a background subagent's live status and recent transcript in a read-only Herdr App pane.
 - Open Pi's latest reply or a local Markdown file in a proportional-font Herdr App pane with `/read [path]`. In Ranchr, Cmd-click a recognized local Markdown link to open the same reader.
 
