@@ -159,7 +159,7 @@ That workflow does not need the tmux F12 nested-session toggle.
 | Package                                             | Description                                                                                                                             |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | [`agents`](agents/README.md)                        | AI agent skills ([Agent Skills](https://agentskills.io) standard)                                                                       |
-| [`antigravity`](antigravity/README.md)              | [Antigravity CLI](https://antigravity.google/) rolling summary plugin for Herdr/Ranchr, stacked `statusLine`, and merged CLI settings   |
+| [`antigravity`](antigravity/README.md)              | [Antigravity CLI](https://antigravity.google/) plugins (`herdr-summary`, `turn-ux`, `format-on-save`, `safety-gate`), 2-row Catppuccin footer, global rules, and merged settings/MCP |
 | `bin`                                               | User scripts installed to `~/bin`, including `merge-settings`, the Pi auth wrapper, and Ranchr's todo and Jira sources               |
 | [`claude`](claude/.claude/mods/shellfish/README.md) | Claude Code keybindings, shared settings merged by `merge-settings`, skills link, and the `shellfish` mod in a local plugin marketplace |
 | `docs/`                                             | Repo documentation and the Typst terminal workflow cheatsheet, not a stow package                                                       |
