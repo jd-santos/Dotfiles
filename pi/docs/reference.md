@@ -597,9 +597,21 @@ Exports can contain private prompts, local paths, tool outputs, and model respon
 
 Location: `.pi/agent/extensions/herdr-markdown-reader.ts`.
 
-In a local Herdr App Pi terminal, `/read` opens the latest assistant reply beside
-Pi, with proportional prose and native Markdown formatting. `/read README.md`
-opens a file instead. Paths can be absolute, relative to Pi's working directory,
+In a local Pi terminal shown directly in Herdr App, the floating reader opens completed replies
+without taking space from other panes. It uses native, selectable Markdown with
+proportional prose (Charter on macOS). The float uses an explicit width sized
+to its text column plus padding. It doesn't stream or run a browser.
+
+- **Cmd+R** on macOS (**Ctrl+Alt+R** elsewhere) or `/reader` opens the latest
+  reply. If the reader opened automatically, the first press gives it the keyboard.
+- **Esc**, the same shortcut, or **Close** dismisses the float.
+- **Copy Markdown** copies the entire reply or file as Markdown. Select text
+  in the reader if you only want to copy an excerpt.
+- Automatic opening is on by default for completed replies with at least 1,600 characters or 24 lines. Pi skips it if the source pane isn't focused, there's a draft in the editor, or a Herdr overlay is already open. Starting another prompt or moving to a different pane closes it.
+- `/reader off` disables automatic opening for this Pi session. `/reader on` re-enables it. The shortcut still works in manual mode.
+
+Use `/read` to open the latest reply in a split instead, or `/read README.md` to
+open a file. Paths can be absolute, relative to Pi's working directory,
 `~/`-relative, or local `file://` URIs. Spaces don't need shell quoting.
 
 In the Ranchr layout, Command-click (Ctrl-click on Linux) a recognized local
@@ -610,9 +622,12 @@ If a link isn't recognized, use `/read path/to/file.md`.
 
 The reader accepts local regular Markdown files up to 1 MiB. It blocks protected
 paths, including symlinks that resolve to them, and displays raw HTML as text.
-Reply panes contain only assistant text, not thinking or tool output. Pi writes
-a private local snapshot and removes it on reload, session switch, or normal exit.
-Herdr saves the snapshot path with the pane, not the reply text.
+Both readers display only assistant text, not thinking or tool output. Pi writes
+private local snapshots. Split panes store only the snapshot path. The float's
+one-file handoff expires after a few seconds and is removed sooner on new input,
+failed opens, or session shutdown. A process killed during that window can leave
+a stale private file in the Herdr App home's `reply-reader/` directory. Remote
+terminals and child agents shown through a parent pane are not supported by the float.
 
 Install the mod with `./bin/bin/merge-settings --herdr-app-only` from this checkout,
 then run `/reload` in Pi. See [Herdr App setup](../../herdr/docs/app.md#markdown-reader).
