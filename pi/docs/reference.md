@@ -598,15 +598,20 @@ Exports can contain private prompts, local paths, tool outputs, and model respon
 Location: `.pi/agent/extensions/herdr-markdown-reader.ts`.
 
 In a local Pi terminal shown directly in Herdr App, the floating reader opens completed replies
-without taking space from other panes. It uses native, selectable Markdown with
+without taking space from other panes. It uses native Markdown with
 proportional prose (Charter on macOS). The float uses an explicit width sized
 to its text column plus padding. It doesn't stream or run a browser.
 
 - **Cmd+R** on macOS (**Ctrl+Alt+R** elsewhere) or `/reader` opens the latest
   reply. If the reader opened automatically, the first press gives it the keyboard.
 - **Esc**, the same shortcut, or **Close** dismisses the float.
-- **Copy Markdown** copies the entire reply or file as Markdown. Select text
-  in the reader if you only want to copy an excerpt.
+- The **Copy Markdown** icon copies the entire reply or file as Markdown.
+  To copy an excerpt, open the reply in a pane or tab first. Drag selection
+  doesn't work in the float in Herdr App 0.1.21.
+- **Open reply in pane** splits to the right of Pi. **Open reply in tab** opens
+  a new tab in the same space. Both icons move the displayed reply out of the
+  float. Herdr keeps the reply in memory, so it doesn't restore after an app
+  restart or a mod reload.
 - Automatic opening is on by default for completed replies with at least 1,600 characters or 24 lines. Pi skips it if the source pane isn't focused, there's a draft in the editor, or a Herdr overlay is already open. Starting another prompt or moving to a different pane closes it.
 - `/reader off` disables automatic opening for this Pi session. `/reader on` re-enables it. The shortcut still works in manual mode.
 

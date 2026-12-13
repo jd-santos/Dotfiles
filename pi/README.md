@@ -153,7 +153,7 @@ The permission commands are listed above. These are the other everyday entry poi
 | `/summary [text\|clear]` | Show, set, or clear the session summary |
 | `/btw [--last [N]] question` | Ask a side question without steering the main agent; bare `--last` selects one exchange |
 | `/read [path]` | Read the latest reply or a local Markdown file in a [Herdr App split](docs/reference.md#herdr-markdown-reader) |
-| `/reader [on\|off]` | Open or focus the [floating reply reader](docs/reference.md#herdr-markdown-reader); `on` and `off` control automatic opening. `Cmd+R` on macOS opens or focuses it. `Esc` closes it while focused, and **Copy Markdown** copies the whole reply. |
+| `/reader [on\|off]` | Open or focus the [floating reply reader](docs/reference.md#herdr-markdown-reader); `on` and `off` control automatic opening. `Cmd+R` on macOS (`Ctrl+Alt+R` elsewhere) opens or focuses it. `Esc` closes it while focused. Toolbar icons copy the Markdown or open the reply in a pane or tab. |
 | `/lg [--staged\|--all]` | Unstaged + untracked changes by default; optionally staged or all changes against `HEAD` |
 | `/shelf [open\|close]`, `Option+s` | Open or close the shelf; `/costs` also opens it |
 | `/shelf details [section-id]`, `/shelf <section-id>` | Scrollable detail; for example `/shelf cache` or `/shelf agents` |
