@@ -11,10 +11,15 @@
 #   ~/.pi/agent/settings.local.json
 #   ~/.pi/agent/mcp.local.json
 #   ~/.claude/settings.json (Claude Code writes it; the tracked base merges into it)
+#   ~/.gemini/antigravity-cli/settings.local.json (overrides shared defaults)
+#   ~/.gemini/antigravity-cli/settings.json (Antigravity CLI writes it; base + local merge into it)
+#   ~/.gemini/config/mcp_config.local.json (overrides shared Antigravity MCP servers)
+#   ~/.gemini/config/mcp_config.json (Antigravity writes it; base + local merge into it)
 #
 # Zed local keys win on conflict. Pi keeps shared keys managed by the tracked
 # base file so stale local values cannot hide shared updates. Put intentional Pi
 # overrides for shared keys under localOverrides in settings.local.json.
+# Pi's saved model shortlist is preserved and receives tracked model ID updates.
 
 set -euo pipefail
 
@@ -210,6 +215,8 @@ merge_pi_settings() {
   local output="$HOME/.pi/agent/settings.json"
   local tmp
   local ignored_keys
+  local has_saved_settings=false
+  local has_local_settings=false
 
   if [[ ! -f "$base" ]]; then
     echo "⚠  $label: base not found at $base, skipping"
@@ -220,25 +227,43 @@ merge_pi_settings() {
     return 1
   fi
 
+  [[ -f "$output" ]] && has_saved_settings=true
+  [[ -f "$local_file" ]] && has_local_settings=true
   tmp="$(mktemp "$output.XXXXXX")"
-  if [[ -f "$local_file" ]]; then
-    if ! jq -s '
+  if ! jq -n \
+    --slurpfile base <(grep -v '^[[:space:]]*//' "$base") \
+    --slurpfile saved <(if "$has_saved_settings"; then grep -v '^[[:space:]]*//' "$output"; else printf '{}\n'; fi) \
+    --slurpfile local <(if "$has_local_settings"; then grep -v '^[[:space:]]*//' "$local_file"; else printf '{}\n'; fi) \
+    --argjson has_saved_settings "$has_saved_settings" '
       def local_top_level_overrides($base):
         with_entries(
           select(.key as $key | $key == "lastChangelogVersion" or ($base | has($key) | not))
         );
-      def explicit_local_overrides:
-        (.localOverrides // ._localOverrides // {});
-      .[0] as $base
-      | .[1] as $local
-      | $base * (($local | del(.localOverrides, ._localOverrides) | local_top_level_overrides($base)) * ($local | explicit_local_overrides))
-    ' \
-      <(grep -v '^[[:space:]]*//' "$base") \
-      <(grep -v '^[[:space:]]*//' "$local_file") \
-      > "$tmp"; then
-      rm "$tmp"
-      return 1
-    fi
+      def migrate_model($updates):
+        . as $pattern
+        | if $updates | has($pattern) then $updates[$pattern]
+          else (capture("^(?<id>.+)(?<level>:(?:off|minimal|low|medium|high|xhigh|max))$") // null) as $parts
+          | if $parts != null and ($updates | has($parts.id))
+            then $updates[$parts.id] + $parts.level else $pattern end
+          end;
+      if all([$base, $saved, $local][]; length == 1 and (.[0] | type == "object"))
+      then . else error("Pi settings files must each contain one JSON object") end
+      | $base[0] as $base | $saved[0] as $saved | $local[0] as $local
+      | ($local.localOverrides // $local._localOverrides // {}) as $overrides
+      | $base * ($local | del(.localOverrides, ._localOverrides) | local_top_level_overrides($base)) * $overrides
+      | del(.modelIdUpdates)
+      | if $has_saved_settings and ($overrides | has("enabledModels") | not)
+        then if $saved | has("enabledModels") then .enabledModels = $saved.enabledModels
+             else del(.enabledModels) end
+        else . end
+      | if (.enabledModels | type) == "array" then
+          .enabledModels |= map(if type == "string" then migrate_model($base.modelIdUpdates // {}) else . end)
+        else . end
+    ' > "$tmp"; then
+    rm "$tmp"
+    return 1
+  fi
+  if "$has_local_settings"; then
     ignored_keys="$(jq -s -r '
       .[0] as $base
       | .[1] as $local
@@ -252,17 +277,11 @@ merge_pi_settings() {
     if [[ -n "$ignored_keys" ]]; then
       echo "ℹ  $label: ignored managed local key(s): $ignored_keys"
     fi
-    echo "✓  $label: merged base + local → settings.json"
-  else
-    if ! grep -v '^[[:space:]]*//' "$base" | jq . > "$tmp"; then
-      rm "$tmp"
-      return 1
-    fi
-    echo "✓  $label: no local override found, copied base → settings.json"
   fi
 
   chmod 600 "$tmp"
   mv -f "$tmp" "$output"
+  echo "✓  $label: merged base, saved model shortlist, and local overrides → settings.json"
 }
 
 patch_pi_package_manifests() {
@@ -458,3 +477,113 @@ merge_claude_settings() {
 }
 
 merge_claude_settings
+
+# Antigravity CLI writes its own settings.json, so keep app-managed keys while
+# layering tracked defaults (with "$HOME" expanded) and optional local overrides.
+merge_antigravity_settings() {
+  local label="Antigravity CLI"
+  local cli_home="$HOME/.gemini/antigravity-cli"
+  local base
+  base="$(base_path "$cli_home/settings.base.json" "antigravity/.gemini/antigravity-cli/settings.base.json")"
+  local local_file="$cli_home/settings.local.json"
+  local output="$cli_home/settings.json"
+  local tmp
+
+  if [[ ! -f "$base" ]]; then
+    echo "⚠  $label: base not found at $base, skipping"
+    return
+  fi
+  if [[ -L "$cli_home" ]]; then
+    echo "$label: $cli_home must be a real directory; restow with --no-folding" >&2
+    return 1
+  fi
+  if [[ -L "$output" || -d "$output" || ( -e "$output" && ! -f "$output" ) ]]; then
+    echo "$label: $output must be a regular file" >&2
+    return 1
+  fi
+  if [[ ( -e "$local_file" || -L "$local_file" ) && ! -f "$local_file" ]]; then
+    echo "$label: $local_file must be a regular file" >&2
+    return 1
+  fi
+
+  mkdir -p "$cli_home"
+  tmp="$(mktemp "$output.XXXXXX")"
+  if ! jq -n --arg home "$HOME" \
+    --slurpfile base "$base" \
+    --slurpfile current <(if [[ -f "$output" ]]; then cat "$output"; else echo '{}'; fi) \
+    --slurpfile overrides <(if [[ -f "$local_file" ]]; then cat "$local_file"; else echo '{}'; fi) '
+      def expand_home:
+        walk(if type == "string" then gsub("\\$HOME"; $home) else . end);
+      if all([$base, $current, $overrides][]; length == 1 and (.[0] | type == "object"))
+      then $current[0] * ($base[0] | expand_home) * $overrides[0]
+      else error("Antigravity CLI settings files must each contain one JSON object") end
+    ' > "$tmp"; then
+    rm "$tmp"
+    return 1
+  fi
+
+  if [[ -f "$output" ]] && cmp -s "$output" "$tmp"; then
+    rm "$tmp"
+    chmod 600 "$output"
+    echo "✓  $label: settings.json already up to date"
+    return
+  fi
+  chmod 600 "$tmp"
+  mv -f "$tmp" "$output"
+  echo "✓  $label: merged CLI settings + base + local → settings.json"
+}
+
+merge_antigravity_settings
+
+merge_antigravity_mcp() {
+  local label="Antigravity MCP"
+  local cfg_home="$HOME/.gemini/config"
+  local base
+  base="$(base_path "$cfg_home/mcp_config.base.json" "antigravity/.gemini/config/mcp_config.base.json")"
+  local local_file="$cfg_home/mcp_config.local.json"
+  local output="$cfg_home/mcp_config.json"
+  local tmp
+
+  if [[ ! -f "$base" ]]; then
+    echo "⚠  $label: base not found at $base, skipping"
+    return
+  fi
+  if [[ -L "$cfg_home" ]]; then
+    echo "$label: $cfg_home must be a real directory; restow with --no-folding" >&2
+    return 1
+  fi
+  if [[ -L "$output" || -d "$output" || ( -e "$output" && ! -f "$output" ) ]]; then
+    echo "$label: $output must be a regular file" >&2
+    return 1
+  fi
+  if [[ ( -e "$local_file" || -L "$local_file" ) && ! -f "$local_file" ]]; then
+    echo "$label: $local_file must be a regular file" >&2
+    return 1
+  fi
+
+  mkdir -p "$cfg_home"
+  tmp="$(mktemp "$output.XXXXXX")"
+  if ! jq -n \
+    --slurpfile base "$base" \
+    --slurpfile current <(if [[ -f "$output" ]]; then cat "$output"; else echo '{}'; fi) \
+    --slurpfile overrides <(if [[ -f "$local_file" ]]; then cat "$local_file"; else echo '{}'; fi) '
+      if all([$base, $current, $overrides][]; length == 1 and (.[0] | type == "object"))
+      then $current[0] * $base[0] * $overrides[0]
+      else error("Antigravity MCP config files must each contain one JSON object") end
+    ' > "$tmp"; then
+    rm "$tmp"
+    return 1
+  fi
+
+  if [[ -f "$output" ]] && cmp -s "$output" "$tmp"; then
+    rm "$tmp"
+    chmod 600 "$output"
+    echo "✓  $label: mcp_config.json already up to date"
+    return
+  fi
+  chmod 600 "$tmp"
+  mv -f "$tmp" "$output"
+  echo "✓  $label: merged existing + base + local → mcp_config.json"
+}
+
+merge_antigravity_mcp

@@ -64,7 +64,7 @@ worktree folder on one machine:
 
 Run `merge-settings --herdr-app-only` after changing the base or local overrides.
 Plain `merge-settings` and bootstrap also include Herdr App. The focused option
-does not touch Pi, Claude Code or Zed. The merger honors `HERDR_APP_HOME`, then
+does not touch Pi, Claude Code, Antigravity CLI, or Zed. The merger honors `HERDR_APP_HOME`, then
 `XDG_CONFIG_HOME`; Stow still targets the default path, so custom app homes need
 their base/theme files deployed separately. Keep custom app homes outside this
 checkout; the merger does not enforce that boundary for explicit path overrides.
@@ -91,8 +91,11 @@ layouts, change `"mod": "cardfile"` and `"theme": "cardfile"` to use `ranchr`.
 Existing Parked and Done assignments keep working.
 
 `layouts/ranchr.json` is the shipped main layout redone as index cards. The
-sidebar stacks spaces over agent cards, and the side panel to the right of the
-terminals has Files, Changes and Todo as tabs. Switch to it with
+sidebar lists spaces with expandable agent cards. Use a space's chevron or the
+Expand all and Collapse all buttons to show or hide cards without switching
+spaces or panes. Spaces start collapsed unless you previously expanded them.
+Click a space name or agent card to navigate. The side panel to the right of
+the terminals has Files, Changes and Todo as tabs. Switch to it with
 `ctrl-shift-l`. **Board** in the tab bar swaps the terminals for a board of
 agents in lanes by your call on each: Needs you and Review fill themselves,
 Parked and Done are yours, and running agents sit in a narrow strip. The
@@ -113,7 +116,23 @@ Cloud project on the board; its settings go in the untracked
 Run `./bin/bin/merge-settings --herdr-app-only` to install the reader as a
 whole-directory link. Herdr's module loader rejects individual module symlinks
 that point outside the mod directory, so Stow skips this mod. Run `/reload` in
-Pi, then use `/read` or `/read path/to/file.md`.
+Pi after installing the extension.
+
+- **Cmd+R** on macOS (**Ctrl+Alt+R** elsewhere) or `/reader` opens the latest Pi
+  reply in a float without resizing the terminal panes. Long replies can open
+  automatically; use `/reader off` to turn that off for the current session.
+- The toolbar icons copy the full Markdown, move the displayed reply into a
+  split or tab, or close the float. Press **Esc** to close it when focused.
+- Use `/read` to open the latest reply directly in a split, or `/read path/to/file.md`
+  to open a local file. To select an excerpt in Herdr App 0.1.21, use a pane or
+  tab rather than the float.
+
+![A sample Pi reply in a Ranchr split beside a terminal with the staged conversation.](assets/pi-reply-split.png)
+
+*Herdr App 0.1.21 with the Ranchr layout and staged terminal and reply text.
+See the [floating view](../../pi/README.md#read-long-replies-in-herdr).*
+
+The reply reader is a separate mod and works outside Ranchr too.
 
 In Ranchr, Cmd-click (Ctrl-click on Linux) a recognized local Markdown link
 in a terminal to open a reader pane beside it. To enable the handler on another

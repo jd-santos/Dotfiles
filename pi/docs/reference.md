@@ -75,15 +75,26 @@ restow the package, and verify the generated copies.
 Pi-specific skills live in `.pi/agent/skills/` and install with the `pi` Stow
 package.
 
-`Ctrl+P` cycles the scoped model list. `/model` opens the full selector.
-`/scoped-models` toggles the scoped list interactively.
+`Ctrl+P` cycles the scoped model list. `/model` opens the model picker; use
+`Tab` to switch between scoped and all models. Use `/scoped-models` and
+`Ctrl+S` to save a shortlist locally.
+
+On first setup, `merge-settings` seeds the shortlist from `enabledModels` in the
+base file. On later runs, it keeps the saved selection, including all-models mode,
+unless `localOverrides.enabledModels` supplies a replacement. Both lists receive
+exact ID replacements from the base file's `modelIdUpdates` map. For example,
+`openai-codex/gpt-6.2-astra:high` becomes `openai-codex/gpt-6.3-astra:high`.
+Keep older mappings pointed at the current ID when bumping a model again so
+machines can skip releases. The merge preserves order and does not change
+wildcards, other model IDs, or the default model as part of these replacements.
+`modelIdUpdates` is only used by `merge-settings`; Pi does not read it.
 
 OpenAI shortlist entries use the Codex subscription provider (`openai-codex`), not OpenRouter.
 
 Scoped model cycle:
 
 - `openai-codex/gpt-6.2-sol`
-- `openai-codex/gpt-6.2-astra`
+- `openai-codex/gpt-6.3-astra`
 - `openai-codex/gpt-6.1-terra`
 - `openai-codex/gpt-6-luna`
 - `openrouter/z-ai/glm-5.3-flash`
@@ -107,10 +118,15 @@ OpenRouter standby routes verified in Pi 0.83.0, intentionally not in the
   - `openrouter/google/gemma-4-26b-a4b-it`
 
 The `~/bin/pi` wrapper resolves `OPENROUTER_API_KEY` and `PARALLEL_API_KEY`
-through `op read` when either variable is an `op://` reference, then launches
-the installed Pi binary with the resolved keys. This keeps both key values out
-of git while letting OpenRouter routes and the Parallel Task MCP server work
-from the normal `pi` command. `~/bin` must come before Homebrew in `PATH`,
+independently. Nonempty values that aren't `op://` references pass through
+unchanged. For each reference, the wrapper runs `op read` with stdin closed
+and a hard two-second deadline. The wrapper supports macOS `/usr/bin/timeout`
+where available and GNU `timeout` (Homebrew `gtimeout`). If a lookup fails, times out, returns no value,
+or can't run, the wrapper drops the unresolved reference and warns on stderr
+without showing values. Missing or empty keys also produce a warning. Pi still
+launches with any working keys. The deadline applies only to these wrapper
+lookups, not to later MCP command resolvers; the wrapper does not query macOS
+Keychain itself. `~/bin` must come before Homebrew in `PATH`,
 otherwise direct subprocess launches bypass the wrapper. On macOS inside a
 Herdr pane, the wrapper sets `OP_BIOMETRIC_UNLOCK_ENABLED=true` when it is
 unset. This enables the 1Password desktop prompt for OpenRouter resolution and
@@ -594,9 +610,26 @@ Exports can contain private prompts, local paths, tool outputs, and model respon
 
 Location: `.pi/agent/extensions/herdr-markdown-reader.ts`.
 
-In a local Herdr App Pi terminal, `/read` opens the latest assistant reply beside
-Pi, with proportional prose and native Markdown formatting. `/read README.md`
-opens a file instead. Paths can be absolute, relative to Pi's working directory,
+In a local Pi terminal shown directly in Herdr App, the floating reader opens completed replies
+without taking space from other panes. It uses native Markdown with
+proportional prose (Charter on macOS). The float uses an explicit width sized
+to its text column plus padding. It doesn't stream or run a browser.
+
+- **Cmd+R** on macOS (**Ctrl+Alt+R** elsewhere) or `/reader` opens the latest
+  reply. If the reader opened automatically, the first press gives it the keyboard.
+- **Esc**, the same shortcut, or **Close** dismisses the float.
+- The **Copy Markdown** icon copies the entire reply or file as Markdown.
+  To copy an excerpt, open the reply in a pane or tab first. Drag selection
+  doesn't work in the float in Herdr App 0.1.21.
+- **Open reply in pane** splits to the right of Pi. **Open reply in tab** opens
+  a new tab in the same space. Both icons move the displayed reply out of the
+  float. Herdr keeps the reply in memory, so it doesn't restore after an app
+  restart or a mod reload.
+- Automatic opening is on by default for completed replies with at least 1,600 characters or 24 lines. Pi skips it if the source pane isn't focused, there's a draft in the editor, or a Herdr overlay is already open. Starting another prompt or moving to a different pane closes it.
+- `/reader off` disables automatic opening for this Pi session. `/reader on` re-enables it. The shortcut still works in manual mode.
+
+Use `/read` to open the latest reply in a split instead, or `/read README.md` to
+open a file. Paths can be absolute, relative to Pi's working directory,
 `~/`-relative, or local `file://` URIs. Spaces don't need shell quoting.
 
 In the Ranchr layout, Command-click (Ctrl-click on Linux) a recognized local
@@ -607,9 +640,12 @@ If a link isn't recognized, use `/read path/to/file.md`.
 
 The reader accepts local regular Markdown files up to 1 MiB. It blocks protected
 paths, including symlinks that resolve to them, and displays raw HTML as text.
-Reply panes contain only assistant text, not thinking or tool output. Pi writes
-a private local snapshot and removes it on reload, session switch, or normal exit.
-Herdr saves the snapshot path with the pane, not the reply text.
+Both readers display only assistant text, not thinking or tool output. Pi writes
+private local snapshots. Split panes store only the snapshot path. The float's
+one-file handoff expires after a few seconds and is removed sooner on new input,
+failed opens, or session shutdown. A process killed during that window can leave
+a stale private file in the Herdr App home's `reply-reader/` directory. Remote
+terminals and child agents shown through a parent pane are not supported by the float.
 
 Install the mod with `./bin/bin/merge-settings --herdr-app-only` from this checkout,
 then run `/reload` in Pi. See [Herdr App setup](../../herdr/docs/app.md#markdown-reader).

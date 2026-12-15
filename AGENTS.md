@@ -33,6 +33,11 @@ deployed with `stow <package>`; `README.md` lists which directories are packages
   settings (`settings.base.json`, merged by `merge-settings`), and mods under
   `claude/.claude/mods/` stow to `~/.claude/`. Update the mod's README when its
   behavior changes.
+- **Antigravity features belong in the `antigravity` package.** Global plugins
+  (`antigravity/.gemini/config/plugins/`), global rules (`rules/AGENTS.md`), and
+  shared MCP defaults (`mcp_config.base.json`, merged by `merge-settings`) stow
+  to `~/.gemini/config/`. Shared CLI settings (`settings.base.json`, merged by
+  `merge-settings`) and `statusline.mjs` stow to `~/.gemini/antigravity-cli/`.
 - **New stow packages need three updates:** the README package table, the
   install lists in `README.md`, and the `packages` array in `scripts/bootstrap`.
 - **Skills live in the `agents/.agents` submodule**, a separate repository.

@@ -6,11 +6,13 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Added
 
+- Add an `antigravity` Stow package bringing Pi-inspired UI and guardrails to Antigravity CLI: a 2-row Catppuccin Mocha ANSI `statusline.mjs` footer (path, branch, model, 80%-marked context bar, transcript cache hit %, subagents, cost, and rolling summary), `herdr-summary` (detached rolling title/summary worker publishing `antigravity.title` to Herdr Core for Ranchr and updating `/resume` while respecting `/rename`), `turn-ux` (user-only previous-turn receipts, timestamped rules, and 50%/80% context-planning advisories), `format-on-save`, `safety-gate`, global `AGENTS.md` rules, and `settings.base.json` / `mcp_config.base.json` merged by `merge-settings`.
 - Let Pi wait without blocking: the `schedule_wakeup` tool wakes the agent after a delay or when a background command such as `gh pr checks --watch` exits, and `/wakeups` lists or cancels pending wakeups. Wakeup commands pass the permission gate's bash checks. `/ship` uses wakeups to watch a PR until it is merged or closed.
 - Select **View** in Pi's FleetView to open a background subagent's live status and recent transcript in a read-only Herdr App pane.
 - Open Pi's latest reply or a local Markdown file in a proportional-font Herdr App pane with `/read [path]`. In Ranchr, Cmd-click a recognized local Markdown link to open the same reader.
+- Read long Pi replies in a floating Herdr App reader without resizing your panes. Use `/reader` or Cmd+R on macOS to open it manually. Toolbar icons copy the full Markdown or move the displayed reply into a pane or tab, where you can select excerpts.
 
-- Add a Ranchr layout for Herdr App: spaces stacked over agent cards that show each agent's title, what it is doing now, and its space, turn and time in its current state; a framed drawer to the right of the terminals with Files, Changes and Todo tabs, plus a Todo button in the tab bar; and a warm gray theme with a blush accent. Todo cards come from card sources, small programs that print JSON, listed in `ranchr.json` with machine-only sources such as Jira in an untracked `ranchr.local.json`. `ranchr-todo` turns the shown repo's `todo/TODO.md` into cards with priority, next step, progress and a Start agent action.
+- Add a Ranchr layout for Herdr App: expandable spaces with agent cards; a framed drawer to the right of the terminals with Files, Changes and Todo tabs, plus a Todo button in the tab bar; and a warm gray theme with a blush accent. Todo cards come from card sources, small programs that print JSON, listed in `ranchr.json` with machine-only sources such as Jira in an untracked `ranchr.local.json`. `ranchr-todo` turns the shown repo's `todo/TODO.md` into cards with priority, next step, progress and a Start agent action.
 - Add a board to the Ranchr layout: **Board** in the tab bar shows agents in lanes by your call on each, in place of the terminals. Needs you and Review fill themselves; **Park** and **Done** on a card put it in Parked or Done, and **Reopen** takes the call back; running agents sit in a narrow strip before Done. Your call holds while the agent keeps working and lapses when it starts another turn; only a blocked agent overrides it. A call is a label on the agent's terminal, so it survives restarts and an agent can set its own. Sidebar cards sort the same way, with a diamond for Review (filled for a turn you haven't seen), a bookmark for Parked and a check for Done; click a card's mark, or right-click the card, to change your call from a small menu. Agent cards no longer show how long the agent has been in its state. Lanes are configured in `ranchr.json`.
 - Let the Ranchr board show other boards too: a board source is a program that prints lanes and cards and can move a card, listed under `boards` in `ranchr.json` or `ranchr.local.json`. The board's header switches between Agents and each source.
 - Open a board source's card in a drawer on the Ranchr board, with its fields, the lanes it can move to and its description and comments as markdown; a button opens the same view as a tab.
@@ -43,10 +45,11 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 ### Changed
 
 - Turn off Claude Code's built-in `/ship` with `skillOverrides` in the shared Claude settings, so the shared `ship` skill loads under that name instead.
-- Group Ranchr's Files, Changes, Todo, and Board actions apart from the scrolling tabs. Show those actions as icons with hover labels, and make the Spaces/Agents divider easier to see and grab.
+- Replace GPT-6.2 Astra with GPT-6.3 Astra in Pi's Codex model shortlist. The default remains GPT-6.2 Sol.
+- Group Ranchr's Files, Changes, Todo, and Board actions apart from the scrolling tabs. Show those actions as icons with hover labels.
 - Rename the Card File mod, layout, theme, and source helpers to Ranchr. See the [upgrade steps](herdr/docs/app.md#ranchr-layout) for local config and custom sources.
 - Keep Pi's conversation titles in Herdr App after Pi exits. A replacement session publishes its own title or clears the old one if it has none.
-- Filter Ranchr spaces by machine and show connection warnings in the machine picker. Spaces are grouped when multiple machines are selected. Drag spaces to reorder them within a machine; **Agents → All** groups agents by space and follows that same order.
+- Replace Ranchr's separate Spaces and Agents lists with one sidebar. Expand or collapse agents per space or in bulk, and use the toolbar pin to show only pinned agents. Space rows keep their attention counts even when agent cards are hidden. Machines appear as headings when several are shown, and spaces can still be reordered within each machine. Card titles wrap across the full width, with the agent icon and controls in the footer.
 - In Pi's YOLO mode, a system path in a Bash argument no longer triggers approval by itself. Local Herdr jobs can use a system-path working directory without stopping. Direct protected edits and recognized high-risk commands still require approval.
 - Have Pi recommend visible Herdr sessions for work you may want to steer and native subagents for bounded jobs that report back automatically. New visible workers launched by Pi use task-and-role names such as `auth-review` in Herdr and in messages.
 - Update Pi's Codex subscription routes to GPT-6.2 Sol and Astra and GPT-6.1 Terra, including the default and Sol subagent assignments. Keep GPT-6 Luna, thinking levels, and non-OpenAI routes unchanged.
@@ -94,6 +97,10 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 - Remove the hardcoded cua-driver `PATH` entry from zsh. A machine that installs cua-driver outside an existing `PATH` entry needs to add `$HOME/.local/bin` locally.
 
 ### Fixed
+
+- Apply tracked Pi model ID updates to saved shortlists when running `merge-settings`, without resetting model choices, order, or thinking levels. This updates Codex Astra from 6.2 to 6.3.
+- Expand or collapse Ranchr spaces independently without switching the active space or pane.
+- Pi now launches even when 1Password cannot supply the OpenRouter or Parallel key. Each lookup has a two-second deadline, and a failed lookup leaves any working key intact.
 
 - Let Pi run read-only checks through the standard Homebrew Git path without an approval prompt. Git writes and remote operations keep their existing approval rules.
 - Require one-time Pi approval for hard Git resets, non-dry-run clean, force/lease pushes, and remote deletion or mirror pushes, even under YOLO or an all-Git session rule. Block mutating Bash commands in read-only mode before offering approval. Keep `sed` inspection print-only and block explicit system authentication-store paths.

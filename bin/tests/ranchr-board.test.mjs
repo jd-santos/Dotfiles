@@ -15,6 +15,8 @@ function boardHelpers(exec = () => assert.fail("Unexpected command")) {
 test("Ranchr restores existing terminal lane assignments until the next turn", () => {
   const { laneOf, DEFAULT_LANES } = boardHelpers();
   const agent = { status: "idle" };
+  assert.equal(laneOf({ status: "working" }, {}, DEFAULT_LANES).id, "running");
+  assert.equal(laneOf({ status: "blocked" }, {}, DEFAULT_LANES).id, "needs-you");
   const terminal = { turn: 6, labels: { "cardfile.lane": "done", "cardfile.turn": "6" } };
   assert.equal(laneOf(agent, terminal, DEFAULT_LANES).id, "done");
   assert.equal(laneOf(agent, { ...terminal, turn: 7 }, DEFAULT_LANES).id, "review");

@@ -1,0 +1,16 @@
+{
+  "safety-gate": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|read_file|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hook.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

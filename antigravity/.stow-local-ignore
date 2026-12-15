@@ -1,0 +1,34 @@
+# .stow-local-ignore
+# Patterns are Perl regexes matched against each file's path relative to the stow directory.
+# NOTE: This file REPLACES stow's built-in defaults, so defaults must be re-listed here.
+
+# ── Stow defaults (re-listed since this file overrides them) ─────────────────
+RCS
+\.+,v
+CVS
+\.\#.+
+\.cvsignore
+\.svn
+_darcs
+\.hg
+\.git$
+\.gitmodules$
+.+~
+\#.*\#
+
+# ── macOS ─────────────────────────────────────────────────────────────────────
+\.DS_Store$
+
+# ── Repo meta-files (belong in the repo, not symlinked into ~) ───────────────
+# Prefix with '/' so Stow only matches at package root (allowing .gemini/config/rules/AGENTS.md).
+^/README\.md$
+^/AGENTS\.md$
+^/LICENSE$
+^/docs$
+^/tests$
+^/todo$
+^\.stow-local-ignore$
+
+# Antigravity CLI writes live settings and MCP config; only the base files belong in Stow.
+(^|/)\.gemini/antigravity-cli/settings(\.local)?\.json$
+(^|/)\.gemini/config/mcp_config(\.local)?\.json$

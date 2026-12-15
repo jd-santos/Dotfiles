@@ -38,6 +38,28 @@ HOME="$fixture" "$script" >/dev/null
 jq -e '.enabledModels == ["base-model"] and .packages == ["npm:pi-subagents@0.76.1", "npm:@parallel-web/pi-extension"] and .subagents.defaultModel == "base-child" and .defaultModel == "intentional-local-default" and .lastChangelogVersion == "local-changelog" and .localOnly == true and (.localOverrides == null)' "$fixture/.pi/agent/settings.json" >/dev/null
 rm "$fixture/.pi/agent/settings.local.json"
 
+settings_dir="$fixture/.pi/agent"
+printf '%s\n' '{"enabledModels":["openai-codex/gpt-6.3-astra","base-model"],"modelIdUpdates":{"openai-codex/gpt-6.2-astra":"openai-codex/gpt-6.3-astra"},"packages":["npm:pi-subagents@0.76.1","npm:@parallel-web/pi-extension"]}' > "$settings_dir/settings.base.json"
+printf '%s\n' '{"enabledModels":["local-first","openai-codex/gpt-6.2-astra:high","openrouter/openai/gpt-6.2-astra","openai-codex/gpt-6.*"]}' > "$settings_dir/settings.json"
+for pass in 1 2; do
+  HOME="$fixture" "$script" >/dev/null
+  jq -e '
+    .enabledModels == ["local-first","openai-codex/gpt-6.3-astra:high","openrouter/openai/gpt-6.2-astra","openai-codex/gpt-6.*"]
+    and (has("modelIdUpdates") | not)
+  ' "$settings_dir/settings.json" >/dev/null
+done
+printf '%s\n' '{"localOverrides":{"enabledModels":["openai-codex/gpt-6.2-astra"]}}' > "$settings_dir/settings.local.json"
+HOME="$fixture" "$script" >/dev/null
+jq -e '.enabledModels == ["openai-codex/gpt-6.3-astra"]' "$settings_dir/settings.json" >/dev/null
+rm "$settings_dir/settings.local.json"
+
+printf '%s\n' '{}' > "$settings_dir/settings.json"
+HOME="$fixture" "$script" >/dev/null
+jq -e 'has("enabledModels") | not' "$settings_dir/settings.json" >/dev/null
+rm "$settings_dir/settings.json"
+HOME="$fixture" "$script" >/dev/null
+jq -e '.enabledModels == ["openai-codex/gpt-6.3-astra","base-model"]' "$settings_dir/settings.json" >/dev/null
+
 printf '%s\n' '{"mcpServers":{"svelte":{"exposure":"direct"},"personal-http":{"url":"https://example.com/mcp"}}}' > "$fixture/.pi/agent/mcp.local.json"
 HOME="$fixture" "$script" >/dev/null
 jq -e '.mcpServers.svelte.command == "npx" and .mcpServers.svelte.exposure == "direct" and .mcpServers["personal-http"].url == "https://example.com/mcp"' "$output" >/dev/null
@@ -83,5 +105,40 @@ if HOME="$fixture" "$script" >/dev/null 2>&1; then
   exit 1
 fi
 rmdir "$output"
+
+mkdir -p "$fixture/.gemini/antigravity-cli"
+printf '%s\n' '{"model":"gemini-4-neon-high","existing":true}' > "$fixture/.gemini/antigravity-cli/settings.json"
+HOME="$fixture" "$script" >/dev/null
+jq -e --arg cmd "node \"$fixture/.gemini/antigravity-cli/statusline.mjs\"" '
+  .model == "gemini-4-neon-high"
+  and .existing == true
+  and .statusLine.command == $cmd
+  and .statusLine.stack_with_default == false
+' "$fixture/.gemini/antigravity-cli/settings.json" >/dev/null
+[[ "$(stat -f %Lp "$fixture/.gemini/antigravity-cli/settings.json")" == 600 ]]
+
+printf '%s\n' '{"statusLine":{"enabled":false},"localOnly":"yes"}' > "$fixture/.gemini/antigravity-cli/settings.local.json"
+HOME="$fixture" "$script" >/dev/null
+jq -e '.model == "gemini-4-neon-high" and .statusLine.enabled == false and .statusLine.stack_with_default == false and .localOnly == "yes"' "$fixture/.gemini/antigravity-cli/settings.json" >/dev/null
+
+agy_before="$(shasum -a 256 "$fixture/.gemini/antigravity-cli/settings.json")"
+printf '%s\n' '{invalid json' > "$fixture/.gemini/antigravity-cli/settings.local.json"
+if HOME="$fixture" "$script" >/dev/null 2>&1; then
+  echo 'Expected invalid Antigravity CLI settings override to fail' >&2
+  exit 1
+fi
+[[ "$(shasum -a 256 "$fixture/.gemini/antigravity-cli/settings.json")" == "$agy_before" ]]
+rm "$fixture/.gemini/antigravity-cli/settings.local.json"
+
+mkdir -p "$fixture/.gemini/config"
+printf '%s\n' '{"mcpServers":{"custom":{"command":"my-mcp"}}}' > "$fixture/.gemini/config/mcp_config.json"
+HOME="$fixture" "$script" >/dev/null
+jq -e '.mcpServers.custom.command == "my-mcp" and .mcpServers.svelte.command == "npx" and .mcpServers.xcode.command == "xcrun"' "$fixture/.gemini/config/mcp_config.json" >/dev/null
+[[ "$(stat -f %Lp "$fixture/.gemini/config/mcp_config.json")" == 600 ]]
+
+printf '%s\n' '{"mcpServers":{"local-only":{"url":"https://example.com/mcp"}}}' > "$fixture/.gemini/config/mcp_config.local.json"
+HOME="$fixture" "$script" >/dev/null
+jq -e '.mcpServers["local-only"].url == "https://example.com/mcp" and .mcpServers.svelte.command == "npx"' "$fixture/.gemini/config/mcp_config.json" >/dev/null
+rm "$fixture/.gemini/config/mcp_config.local.json"
 
 echo 'merge-settings MCP tests passed'

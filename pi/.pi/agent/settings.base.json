@@ -7,7 +7,7 @@
   "enableSkillCommands": true,
   "enabledModels": [
     "openai-codex/gpt-6.2-sol",
-    "openai-codex/gpt-6.2-astra",
+    "openai-codex/gpt-6.3-astra",
     "openai-codex/gpt-6.1-terra",
     "openai-codex/gpt-6-luna",
     "openrouter/z-ai/glm-5.3-flash",
@@ -15,6 +15,9 @@
     "openrouter/deepseek/deepseek-v4.1-flash",
     "openrouter/moonshotai/kimi-k3"
   ],
+  "modelIdUpdates": {
+    "openai-codex/gpt-6.2-astra": "openai-codex/gpt-6.3-astra"
+  },
   "theme": "catppuccin-mocha",
   "quietStartup": true,
   "packages": [

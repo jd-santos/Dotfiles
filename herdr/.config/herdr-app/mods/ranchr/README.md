@@ -1,51 +1,64 @@
 # Ranchr
 
-Herdr App's sidebar and side panel, redone as index cards. The sidebar stacks
-spaces over agent cards. The side panel, right of the terminals, holds
+Herdr App's sidebar and side panel, redone as index cards. The sidebar lists
+spaces and nests agent cards under each space. The side panel to the right holds
 **Files**, **Changes** and **Todo** as tabs. Todo shows cards from card
 sources (plugins). **Board** shows your agents in lanes, in place of the
 terminals.
+
+![Ranchr demo with agent cards nested under local and remote spaces, a terminal, and the Todo panel.](../../../../docs/assets/ranchr-demo.png)
 
 The `ranchr` layout uses it, with the `ranchr` theme. Switch with
 `ctrl-shift-l` or `herdr-app do layout.switch '{"name":"ranchr"}'`. Open the
 panel from **Files**, **Changes** or **Todo** in the tab bar. A divider separates
 the scrolling tabs from those actions and **Board**. Hover over an icon to see
-its label. Drag the divider between **Spaces** and **Agents** to resize the lists.
+its label.
 
 `ranchr-tabs` adapts the [Herdr App v0.1.20 tab bar](https://github.com/herdrdev/herdr-app/blob/v0.1.20/defaults/mods/tabs/main.js).
 It affects only layouts that use it. See the [Apache-2.0 license](../../../../docs/licenses/herdr-app-LICENSE).
 
 ## Spaces and machines
 
+[See the sidebar up close](../../../../docs/assets/ranchr-sidebar.png). In the
+sample, both machines have a **Reading list** space, and **Documentation**
+keeps its review badge while folded.
+
 The machine dropdown in **Spaces** shows all machines by default. Check the
 machines you want to see, or use **Select all** and **Select none**. With one
-machine selected, spaces appear in a flat list. With several selected, each
-machine gets a collapsible group. **This machine** is the local host.
+machine selected, there is no machine heading. With several selected, each
+gets a heading, but the space rows stay at the same indent. **This machine**
+is the local host.
 
 The dropdown flags machines that **Need login**, are **Unavailable**, or are
 still **Loading**. Use **+** to start a space on a ready machine, or manage
 machines in **Settings → Machines**.
 
-Drag a space row to reorder it within its machine. **Agents → All** follows
-that same space order.
+Click a space name to switch to it. Click its chevron to show or hide agents
+without switching spaces. By default, only the active space is open; Ranchr
+remembers explicit choices. The two buttons beside the machine filter expand
+or collapse agents in all shown spaces without changing the active pane.
+Use the toolbar pin to show only pinned agents. It hides unpinned cards,
+not spaces or their **Needs you** and new **Review** counts. The Board is not
+filtered. Drag a space name to reorder it within its machine.
 
 ## Agent cards
 
 Each card shows:
 
-1. A 20px agent logo beside its title (Claude Code names its session), up to
-   three lines, and a mark for where it stands with you (below). A title that
-   only repeats the agent's name is hidden when its logo is available.
+1. Its title, wrapping across the full card width.
 2. What it reports it is doing now, up to two lines.
-3. Its space and tab, helpers it started, and its turn.
+3. Its agent logo, status mark, pin button, and tab details. Board cards also show the
+   space. Hover over truncated text to read it in full.
 
-Pi cards use the generated conversation short title, not Pi's terminal title
-(`Pi - …`). The `herdr-jd.ts` Pi extension publishes it to the Core terminal's
-`pi.title` label as JSON with `title`. Titles do not expire, including titles
-already published by an older bridge. Manual `/summary <text>` overrides the
-title; `/summary clear` removes it. Missing or invalid titles show **Awaiting
-summary**. Other agents keep their own session titles. The same selection applies
-to the board and compact agent rows.
+Pi and Antigravity cards use their generated conversation short titles instead
+of generic or empty terminal titles (`Pi - …`). Pi's `herdr-jd.ts` extension
+publishes to the Core terminal's `pi.title` label, and Antigravity's
+`herdr-summary` plugin publishes to `antigravity.title`, each as JSON with
+`title`. Titles do not expire, including titles already published by an older
+bridge. Manual `/summary <text>` (Pi) or `/rename <text>` (Antigravity)
+overrides the title; `/summary clear` removes it in Pi. Missing or invalid
+titles show **Awaiting summary**. Other agents keep their own session titles.
+The same selection applies to the board and compact agent rows.
 
 After updating the Pi bridge, run `/reload` in each running Pi session to
 publish its stored title. No new summary-model call is needed. The label stays
@@ -66,26 +79,26 @@ you've already made your call.
 | Bookmark | Parked: you're putting it off, on purpose. |
 | Check | Done: you've accepted the work. |
 
-Click the mark, or right-click the card, to change your call: a small menu
+Click the footer pin to pin or unpin the agent. Pins sort first in their
+space or Board lane and don't replace the agent's status or your lane choice.
+
+Click the status mark, or right-click the card, to change your call: a small menu
 offers your lanes (**Parked**, **Done**) and **Reopen** to take the call back.
 These marks are your calls, not the agent's own status. Herdr's "done" status
 means the agent finished while you weren't looking, and shows here as the
 filled diamond.
 
-Click a card to focus that agent. **This space** shows the shown space's agents.
-Agents elsewhere that need you, or finished a turn you haven't seen, still get
-a line under **Other spaces**. **All** groups agents by space, in Spaces list
-order, with the same card sorting inside each group. Click a space heading to
-collapse or expand it. `agent.next` and `agent.prev` follow the visible order
-first; agents in collapsed groups remain reachable after the visible cards.
+Click a card to focus that agent. `agent.next` and `agent.prev` follow the
+visible card order first. Agents in collapsed spaces remain reachable after
+the visible cards, followed by agents hidden by the machine or pin filters.
 
 ## Board
 
 **Board** in the tab bar swaps the terminals for your agents in lanes. Click a
 card to go to that agent. Picking another tab or pane in this space also goes
 back to the terminals, and so does **×**. Switching spaces keeps the board, so
-you can look through each space's board. It follows the sidebar's **This
-space** / **All** switch.
+you can look through each space's board. Use the board's **This space** /
+**All** switch to change its scope.
 
 The lanes hold your call on each agent, not the agent's status, which changes
 every few seconds:

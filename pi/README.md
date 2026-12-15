@@ -63,6 +63,19 @@ Any extension can add a section through `lib/shelf.ts`. [Shelf reference](docs/r
 
 Catppuccin Mocha is the default. Latte, Frappé, Macchiato, Dracula, and the quieter `quiet-ink` palette are available through `/settings`. [Shell details](docs/reference.md#footer) · [Read previews and command hints](docs/reference.md#ui-read-preview-and-slash-shortcuts)
 
+## Read long replies in Herdr
+
+Press **Cmd+R** in a local Pi pane on macOS to open the latest reply without
+resizing your panes. Use the toolbar to copy the Markdown or move the reply
+into a split or tab. Use `/reader off` to disable automatic opening for the
+current session.
+
+![A floating Pi reply over Ranchr, with icons for Copy Markdown, Open in Pane, Open in Tab, and Close.](../herdr/docs/assets/pi-reply-float.png)
+
+*Herdr App 0.1.21 with the Ranchr layout and staged terminal and reply text.*
+
+[Setup and split view](../herdr/docs/app.md#markdown-reader) · [Reader reference](docs/reference.md#herdr-markdown-reader)
+
 ## The permission gate
 
 ![Permission gate recreation with local hotkeys for allow once, session YOLO, deny, and More options, plus a narrower session-scope picker.](docs/assets/permission-gate.svg)
@@ -110,7 +123,7 @@ These live in [`.pi/agent/extensions/`](.pi/agent/extensions/). The UI extension
 | `lg.ts` | Scripted Git change summaries, without asking the model to count lines |
 | `btw.ts` | Side questions in an isolated overlay, with full context or `--last [N]`, direct send, and visible usage |
 | `herdr-jd.ts` | Generated short titles for Herdr App's Ranchr via non-expiring Core terminal labels, plus the legacy TUI metadata transport. Run `/reload` in existing Pi sessions to restore stored titles. The separate `herdr-agent-state.ts` integration is generated locally by `scripts/setup-herdr`. |
-| `herdr-markdown-reader.ts` | Open replies and local Markdown files in a proportional-font Herdr App pane |
+| `herdr-markdown-reader.ts` | Read long replies in a floating Herdr App reader, or open Markdown in a split |
 | `promptfoo-export.ts` | Export the active conversation branch as a promptfoo evaluation starter |
 | `wakeup.ts` | Lets the agent wait for CI, reviews, or a timer without blocking: a wakeup starts a new turn when it fires. `/ship` uses it to watch a PR until it lands. |
 
@@ -153,7 +166,8 @@ The permission commands are listed above. These are the other everyday entry poi
 | `/shell [compact\|details]` | Toggle or select footer detail |
 | `/summary [text\|clear]` | Show, set, or clear the session summary |
 | `/btw [--last [N]] question` | Ask a side question without steering the main agent; bare `--last` selects one exchange |
-| `/read [path]` | Read the latest reply or a local Markdown file in [Herdr App](docs/reference.md#herdr-markdown-reader) |
+| `/read [path]` | Read the latest reply or a local Markdown file in a [Herdr App split](docs/reference.md#herdr-markdown-reader) |
+| `/reader [on\|off]` | Open or focus the [floating reply reader](docs/reference.md#herdr-markdown-reader); `on` and `off` control automatic opening. `Cmd+R` on macOS (`Ctrl+Alt+R` elsewhere) opens or focuses it. `Esc` closes it while focused. Toolbar icons copy the Markdown or open the reply in a pane or tab. |
 | `/lg [--staged\|--all]` | Unstaged + untracked changes by default; optionally staged or all changes against `HEAD` |
 | `/shelf [open\|close]`, `Option+s` | Open or close the shelf; `/costs` also opens it |
 | `/shelf details [section-id]`, `/shelf <section-id>` | Scrollable detail; for example `/shelf cache` or `/shelf agents` |
@@ -188,13 +202,13 @@ Formatters need to be on `PATH`. Xcode MCP needs Xcode; Svelte MCP needs `npx`. 
 | `~/.pi/agent/settings.json` + `~/.pi/agent/mcp.json` | Generated files Pi reads. Don't edit them directly. |
 | `.config/mcp/mcp.json` | Generic config for other clients. Pi doesn't read it. |
 
-Run `merge-settings` after pulling changes, editing settings or MCP inputs, or updating Pi packages. Shared settings take precedence over stale local copies; put intentional machine-specific replacements under `localOverrides` in `settings.local.json`. If a stowed base-file link is missing, the script uses the repo copy. It also patches installed manifests that still list Pi's host-provided `typebox` under `dependencies`, and applies the pinned `pi-subagents` FleetView patch for Herdr App.
+Run `merge-settings` after pulling changes, editing settings or MCP inputs, or updating Pi packages. Shared settings take precedence over stale local copies; put intentional machine-specific replacements under `localOverrides` in `settings.local.json`. A shortlist saved with `/scoped-models` keeps its selections and order. The merge updates only model IDs that have a tracked replacement. If a stowed base-file link is missing, the script uses the repo copy. It also patches installed manifests that still list Pi's host-provided `typebox` under `dependencies`, and applies the pinned `pi-subagents` FleetView patch for Herdr App.
 
 Restart Pi for changes to launch-time environment or package versions; `/reload` handles extension changes. Lens's diagnostics widget is hidden by the tracked `.pi-lens/config.json`; `/lens-widget-toggle` shows it for the current session without disabling Lens tools. If it still appears after a restart, check that `~/.pi-lens/config.json` links to the tracked config. Pi's Stow ignore rules exclude other Lens runtime files from individual deployment.
 
-The shared default is `openai-codex/gpt-6.2-sol` with medium thinking. Astra (`openai-codex/gpt-6.2-astra`) is also in the shortlist. OpenAI models use Codex, not OpenRouter. `Ctrl+P` cycles the configured shortlist; `/model` shows the full catalog. A resumed session can restore its old model: use `/new` or `pi --no-session` to start with the configured default. [Model list and wrapper behavior](docs/reference.md#settings)
+The shared default is `openai-codex/gpt-6.2-sol` with medium thinking. Astra (`openai-codex/gpt-6.3-astra`) is also in the shortlist. OpenAI models use Codex, not OpenRouter. `Ctrl+P` cycles the configured shortlist. In `/model`, use `Tab` to switch between the shortlist and the full catalog. A resumed session can restore its old model: use `/new` or `pi --no-session` to start with the configured default. [Model list and wrapper behavior](docs/reference.md#settings)
 
-The `~/bin/pi` wrapper resolves `op://` references for OpenRouter and Parallel keys through 1Password. Keep `~/bin` ahead of Homebrew on `PATH` so child launches use it too. On macOS inside Herdr, it enables 1Password desktop prompts when `OP_BIOMETRIC_UNLOCK_ENABLED` is unset; an explicit value takes precedence. Restart Pi to pick up changes. Local settings, generated config, auth, sessions, run history (`run-history.jsonl`), and helper scripts are ignored by Git. Keep private server URLs and account information out of tracked files. [MCP overrides and verification](docs/reference.md#mcp)
+The `~/bin/pi` wrapper keeps keys already in the environment and gives 1Password up to two seconds per OpenRouter or Parallel `op://` reference. If a key is unavailable, including when a compatible `timeout` is missing, the wrapper warns and launches Pi anyway. Keep `~/bin` ahead of Homebrew on `PATH` so child launches use it too. On macOS inside Herdr, it enables 1Password desktop prompts when `OP_BIOMETRIC_UNLOCK_ENABLED` is unset; an explicit value takes precedence. Restart Pi to pick up changes. Local settings, generated config, auth, sessions, run history (`run-history.jsonl`), and helper scripts are ignored by Git. Keep private server URLs and account information out of tracked files. [MCP overrides and verification](docs/reference.md#mcp)
 
 ## Keeping this page current
 

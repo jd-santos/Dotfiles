@@ -75,6 +75,12 @@ pi/.pi/agent/mcp-cache.json
 pi/.pi/agent/models-store.json
 pi/.pi/agent/npm/
 
+# Antigravity CLI generated settings, MCP config, and machine-local overrides
+antigravity/.gemini/antigravity-cli/settings.json
+antigravity/.gemini/antigravity-cli/settings.local.json
+antigravity/.gemini/config/mcp_config.json
+antigravity/.gemini/config/mcp_config.local.json
+
 # Herdr App generated settings and machine-local overrides
 herdr/.config/herdr-app/settings.json
 herdr/.config/herdr-app/settings.local.json

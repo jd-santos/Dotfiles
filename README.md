@@ -18,13 +18,16 @@ across those sessions rather than replacing Pi's own interface.
 
 The **Ranchr** Herdr mod connects that workspace to the work:
 
-- Pi publishes short session titles through Core, so agent cards describe the
-  work instead of just showing terminal names.
-- Cards show which agents are running or need attention; the board groups them
-  into lanes for a wider view.
+- Pi and Antigravity publish short session titles through Core, so agent cards
+  describe the work instead of just showing terminal names.
+- Expand a space in the sidebar to see its agents. Filter by machine or pin,
+  and see which spaces need attention even when their cards are folded. The
+  board groups agents into lanes for a wider view.
 - Files, Changes, and Todo sit beside the terminal. The Todo source reads the
   shown repository's `todo/TODO.md` through `~/bin/ranchr-todo`, including
   inline checklists and links to larger work records.
+
+![Ranchr demo with agents nested under local and remote spaces, a terminal, and the Todo panel.](herdr/docs/assets/ranchr-demo.png)
 
 [Ranchr setup and source contracts](herdr/.config/herdr-app/mods/ranchr/README.md).
 
@@ -44,8 +47,8 @@ and work-specific configuration stay local.
 ### Shared configuration
 
 The [`agents`](agents/README.md) package keeps reusable skills in one shared
-location rather than maintaining a separate copy for each agent. Pi's extensions
-and Claude's mods remain tool-specific.
+location rather than maintaining a separate copy for each agent. Pi's extensions,
+Claude's mods, and Antigravity's plugins remain tool-specific.
 
 GNU Stow links the configuration files into their expected home-directory paths.
 For tools with shared and local settings, `merge-settings` generates the files
@@ -57,11 +60,12 @@ shortcut and installation reference.
 
 ### Pi
 
-Registered by `pi/.pi/agent/extensions/shelf.ts`. On macOS the terminal must send Option as Alt.
+On macOS the terminal must send Option as Alt for the shelf shortcut.
 
 | Shortcut   | Description                                         |
 | ---------- | --------------------------------------------------- |
 | `Option+s` | Open or close the shelf below the editor (`/shelf`) |
+| `Cmd+R` on macOS, `Ctrl+Alt+R` elsewhere | Open or focus the [floating Pi reply reader](pi/README.md#read-long-replies-in-herdr) in Herdr App |
 
 ### Herdr App
 
@@ -159,6 +163,7 @@ That workflow does not need the tmux F12 nested-session toggle.
 | Package                                             | Description                                                                                                                             |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | [`agents`](agents/README.md)                        | AI agent skills ([Agent Skills](https://agentskills.io) standard)                                                                       |
+| [`antigravity`](antigravity/README.md)              | [Antigravity CLI](https://antigravity.google/) plugins (`herdr-summary`, `turn-ux`, `format-on-save`, `safety-gate`), 2-row Catppuccin footer, global rules, and merged settings/MCP |
 | `bin`                                               | User scripts installed to `~/bin`, including `merge-settings`, the Pi auth wrapper, and Ranchr's todo and Jira sources               |
 | [`claude`](claude/.claude/mods/shellfish/README.md) | Claude Code keybindings, shared settings merged by `merge-settings`, skills link, and the `shellfish` mod in a local plugin marketplace |
 | `docs/`                                             | Repo documentation and the Typst terminal workflow cheatsheet, not a stow package                                                       |
@@ -202,7 +207,7 @@ Initialize the Skills submodule before stowing packages:
 ```bash
 git submodule update --init --recursive
 ./bin/bin/merge-settings --herdr-app-only
-stow --no-folding agents bin claude fzf ghostty git herdr lint nvim pgcli pi starship tmux zed zsh
+stow --no-folding agents antigravity bin claude fzf ghostty git herdr lint nvim pgcli pi starship tmux zed zsh
 merge-settings
 ```
 
@@ -273,7 +278,7 @@ stow --simulate nvim
 The `stowp` function (included in `.zshrc`) previews changes and prompts before applying:
 
 ```bash
-stowp --no-folding agents bin claude fzf ghostty git herdr lint nvim pgcli pi starship tmux zed zsh
+stowp --no-folding agents antigravity bin claude fzf ghostty git herdr lint nvim pgcli pi starship tmux zed zsh
 stowp nvim zsh     # Preview specific packages, then confirm
 ```
 
@@ -304,6 +309,7 @@ starship/.config/starship.toml          → ~/.config/starship.toml
 herdr/.config/herdr/config.toml          → ~/.config/herdr/config.toml
 herdr/.config/herdr-app/settings.base.json → ~/.config/herdr-app/settings.base.json
 herdr/.config/herdr-core/config.toml → ~/.config/herdr-core/config.toml
+antigravity/.gemini/antigravity-cli/settings.base.json → ~/.gemini/antigravity-cli/settings.base.json
 ```
 
 **Key Principle:** The directory structure _inside_ each package mirrors the path from `$HOME`.
