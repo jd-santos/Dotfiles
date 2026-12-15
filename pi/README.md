@@ -125,6 +125,7 @@ These live in [`.pi/agent/extensions/`](.pi/agent/extensions/). The UI extension
 | `herdr-jd.ts` | Generated short titles for Herdr App's Ranchr via non-expiring Core terminal labels, plus the legacy TUI metadata transport. Run `/reload` in existing Pi sessions to restore stored titles. The separate `herdr-agent-state.ts` integration is generated locally by `scripts/setup-herdr`. |
 | `herdr-markdown-reader.ts` | Read long replies in a floating Herdr App reader, or open Markdown in a split |
 | `promptfoo-export.ts` | Export the active conversation branch as a promptfoo evaluation starter |
+| `wakeup.ts` | Lets the agent wait for CI, reviews, or a timer without blocking: a wakeup starts a new turn when it fires. `/ship` uses it to watch a PR until it lands. |
 
 `/usage` keeps transcript content local. It looks up pricing at `models.dev` and queries the local Codex app-server for subscription allowance; neither request sends transcript content. [Extension reference](docs/reference.md#format-on-save)
 
@@ -174,7 +175,8 @@ The permission commands are listed above. These are the other everyday entry poi
 | `/subagents-fleet` | Inspect, steer, or stop child runs. Select a running or queued background child and choose **View** for a read-only Herdr App pane. |
 | `/subagents-doctor`, `/subagents-models [agent]` | Check the runtime or role-to-model mapping |
 | `/promptfoo-export [name]` | Export an evaluation starter |
-| `/ship [instructions]` | Review and deliver ready work |
+| `/ship [instructions]` | Review and deliver ready work, then watch the PR until it is merged or closed |
+| `/wakeups [cancel [id]]` | List pending wakeups, or cancel one or all of them |
 | `/reload` | Reload extensions, prompts, skills, and MCP configuration |
 
 Type `/btw` to see its hint below the prompt. Add your question and press Enter to send it directly to the current model in a separate request. The main agent keeps working; Esc cancels only the side request. Full-context cache reuse is best effort, not a promised discount. API calls have conservative estimate budgets; Codex subscription quota impact remains unknown and is explicitly disclosed. [Scope, cost safeguards, and limitations](docs/reference.md#side-questions)

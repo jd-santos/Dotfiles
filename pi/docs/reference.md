@@ -333,6 +333,8 @@ Location: `.pi/agent/extensions/permission-gate.ts`
 
 The permission gate allows `write` and `edit` calls in the current working directory by default. It prompts before file changes outside the working directory and bash commands that are not on the inspection allowlist. Each prompt can also send an optional note back to the model as steering text.
 
+Tools from other extensions that run a shell command get the bash checks too: a `schedule_wakeup` call with a `command` is checked as `bash`, with the same allowlist, prompts, read-only blocking, and session rules. The list lives in `gatedToolName`.
+
 Prompt flow:
 
 1. Show the tool target or command preview with Allow once selected by default.
@@ -1071,6 +1073,47 @@ latest commit. New or updated PR descriptions explain the changes, motivation,
 validation, and useful limitations while preserving manually written context;
 they are not problem-solving transcripts. If the body cannot be populated, the
 skill returns the intended text with the PR link.
+
+After delivery, `ship` watches the PR until a human merges or closes it, for up
+to 7 days. Each pass it fixes failing checks caused by the change, conflicts with
+the base branch, and review comments that are actionable and correct, then pushes
+the fixes to the PR branch. It never merges, approves, or closes the PR, and it
+does not reply to or resolve review threads. In Pi it waits between passes with
+[wakeups](#wakeups). Say "don't watch" to skip this step, or ask it to watch an
+existing PR on its own.
+
+## Wakeups
+
+Location: `.pi/agent/extensions/wakeup.ts`, with helpers in `lib/wakeup.ts`
+
+Lets the agent wait for something outside the session without blocking it. A
+wakeup starts a new turn when it fires, with the reason the agent gave when it
+scheduled it. When the agent is busy, the wakeup queues behind the current run.
+
+| Tool | What it does |
+| --- | --- |
+| `schedule_wakeup` | With `delay_minutes` (1 to 1440), wakes after a delay. With `command`, runs a shell command in the background and wakes when it exits, with its exit code and the last 3,000 characters of output. `timeout_minutes` (default 60, at most 1440) stops a command that runs too long. Every wakeup needs a `reason`. |
+| `cancel_wakeup` | Cancels one wakeup by id, or all of them, and stops any command it started |
+
+`/wakeups` lists pending wakeups and `/wakeups cancel [id]` cancels one or all.
+At most 5 can be pending.
+
+Limits:
+
+- Wakeups live in the Pi process. Quitting, switching sessions, or `/reload`
+  cancels them and stops their commands, so a long PR watch needs the session
+  left open, for example in a tmux or Herdr pane.
+- A command wakeup is checked as `bash` by the permission gate, so it can't run
+  anything a bash call couldn't. Timer wakeups need no approval.
+- The turn a wakeup starts still prompts for commands that aren't allowlisted.
+  Before leaving a watch unattended, allow the commands it needs for the
+  session, such as `gh pr` and `git push`, or it waits at the prompt.
+
+Validation:
+
+```bash
+node --test pi/.pi/agent/extensions/tests/wakeup.test.ts
+```
 
 ## README visuals
 
