@@ -226,10 +226,6 @@ function isNonMutatingDevNullRedirect(command: string, index: number): boolean {
 }
 
 /**
- * Split common shell chains without treating quoted separators as operators.
- * This is intentionally conservative rather than a complete shell parser.
- */
-/**
  * Tools from other extensions that run a shell command. A call that carries a
  * command goes through the bash checks, so it cannot run what bash would block.
  */
@@ -248,6 +244,10 @@ export function gatedToolName(
 	return toolName;
 }
 
+/**
+ * Split common shell chains without treating quoted separators as operators.
+ * This is intentionally conservative rather than a complete shell parser.
+ */
 export function analyzeBashCommand(command: string): BashCommandAnalysis {
 	const parts: string[] = [];
 	const reasons = new Set<string>();
