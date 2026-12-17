@@ -39,7 +39,9 @@ remembers explicit choices. The two buttons beside the machine filter expand
 or collapse agents in all shown spaces without changing the active pane.
 Use the toolbar pin to show only pinned agents. It hides unpinned cards,
 not spaces or their **Needs you** and new **Review** counts. The Board is not
-filtered. Drag a space name to reorder it within its machine.
+filtered. Drag a space name onto another space on the same machine to reorder
+it. Right-click a space name (or focus it and press **Shift+F10**) and choose
+**Rename**.
 
 ## Agent cards
 

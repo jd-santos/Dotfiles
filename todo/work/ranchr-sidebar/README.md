@@ -25,6 +25,9 @@ repeats the same groups and divides the available scroll area.
   filters together and use quieter, right-aligned bulk fold controls.
 - [x] Decouple agent-card disclosure from the active space and stop disclosure
   clicks from propagating. Cover independent and bulk folds in regression tests.
+- [x] Restore drag ordering on the space title and open Herdr's space menu by
+  right-click or Shift+F10. Cover both drag directions with machine filtering,
+  cross-machine rejection, and context menu targeting in regression tests.
 - [ ] Verify pointer and keyboard activation, fold controls, pinning, and drag
   ordering in Herdr with real agents on multiple machines. Also check the
   machine picker's **Needs login** badge.
