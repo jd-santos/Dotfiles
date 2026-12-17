@@ -11,7 +11,11 @@ function element() {
     if (key === "child") return (child) => { state.nodes.push(child); return proxy; };
     if (key === "children") return (children) => { state.nodes.push(...children); return proxy; };
     if (key === "when") return (condition, fn) => condition ? fn(proxy) : proxy;
-    return (...args) => { state.props[key] = args; return proxy; };
+    return (...args) => {
+      if (key === "on_mouse_down" || key === "on_mouse_up") (state.props[key] ??= {})[args[0]] = args[1];
+      else state.props[key] = args;
+      return proxy;
+    };
   } });
   return proxy;
 }
@@ -19,6 +23,7 @@ function element() {
 function setup({ spaces = [], machines = [], agents = [], terminals = [], sharedState = new Map(), width = 300, board = false } = {}) {
   const called = [];
   let order;
+  const overlays = [];
   let notified = 0;
   const Ranchr = vm.runInNewContext(
     `${source.replace(/^import .*;\n/gm, "").replace("export default class Ranchr", "class Ranchr")}\nRanchr;`,
@@ -28,10 +33,14 @@ function setup({ spaces = [], machines = [], agents = [], terminals = [], shared
       spaces: () => spaces, machines: () => machines, agents: () => agents, terminals: () => terminals,
       layout: () => ({ children: [{ id: "sidebar", size: { px: width } }, { id: "center", active: board ? "board" : "main" }] }),
       shared: (key) => sharedState.get(key), setShared: (key, value) => sharedState.set(key, value), setAgentOrder: (next) => { order = Array.from(next); },
-      run: (name, args) => called.push([name, { ...args }]) },
+      run: (name, args) => called.push([name, { ...args }]),
+      openOverlay: (spec) => overlays.push(JSON.parse(JSON.stringify(spec))) },
   );
   const mod = new Ranchr();
   mod.folded = new Set();
+  mod.spaceFocus = new Map();
+  const renderSidebar = mod.renderSidebar.bind(mod);
+  mod.renderSidebar = (t) => renderSidebar(t, { focus_handle: () => ({}) });
   const running = { auto: ["working"] }, blocked = { auto: ["blocked"] }, review = { auto: ["finished"] }, parked = { auto: [] };
   mod.config = { lanes: [blocked, review, parked, running] };
   mod.laneFor = (a, term) => term?.parked ? parked : a.status === "blocked" ? blocked : a.status === "done" ? review : running;
@@ -42,11 +51,14 @@ function setup({ spaces = [], machines = [], agents = [], terminals = [], shared
     node.props.on_click[0]({}, { notify: () => { notified++; }, stop_propagation: () => { stopped = true; } });
     return stopped;
   };
+  const eventContext = { notify: () => { notified++; }, stop_propagation() {} };
   const mouse = (node, event, button = "left") => {
-    const args = node.props[`on_mouse_${event}`];
-    args.at(-1)({ pressed_button: button }, { notify: () => { notified++; } });
+    const handlers = node.props[`on_${event}`];
+    if (event.endsWith("_move")) handlers[0]({ pressed_button: button }, eventContext);
+    else handlers[button]({ button }, eventContext);
   };
-  return { mod, called, click, mouse, order: () => order, notified: () => notified };
+  const key = (node, keystroke) => node.props.on_key_down[0]({ keystroke }, eventContext);
+  return { mod, called, overlays, click, mouse, key, order: () => order, notified: () => notified };
 }
 
 function find(node, id) {
@@ -66,7 +78,7 @@ const hosts = [{ name: null, layout: "ready" }, { name: "remote", layout: "ready
 
 test("each space is listed once, and its chevron opens agents without selecting the space", () => {
   const spaces = [{ ...local }, { ...remote }];
-  const { mod, click, called, order } = setup({ spaces, machines: hosts, agents: [
+  const { mod, click, key, called, order } = setup({ spaces, machines: hosts, agents: [
     agent(remote, "remote/t1", { status: "blocked" }),
     agent(local, "t1", { status: "blocked" }),
     agent(local, "t2", { pinned: true }),
@@ -97,8 +109,9 @@ test("each space is listed once, and its chevron opens agents without selecting 
   const title = find(node, "sp-remote/s1");
   assert.deepEqual(title.props.tab_stop, [true]);
   assert.deepEqual(title.props.accessibility_label, ["Open space Project, remote, 1 need you"]);
-  click(title); // Native Button activation also handles keyboard and assistive input.
-  assert.deepEqual(called, [["space.select", { id: "remote/s1" }]]);
+  click(title);
+  key(title, "enter");
+  assert.deepEqual(called, [["space.select", { id: "remote/s1" }], ["space.select", { id: "remote/s1" }]]);
   assert.equal(find(render(), "card-remote/t1"), undefined);
 });
 
@@ -249,21 +262,42 @@ test("Dragging a space moves it within its machine and Agents follows the result
   ], agents: [agent(remote, "remote/t1"), agent(second, "remote/t2")] });
   mod.selectedMachines = new Set(["remote"]);
   let node = mod.renderSidebar({});
-  mouse(find(node, "sp-remote/s1"), "down");
-  mouse(find(node, "sp-remote/s2"), "move");
+  mouse(find(node, "sp-remote/s1"), "mouse_down");
+  mouse(find(node, "sp-remote/s2"), "mouse_move");
   node = mod.renderSidebar({});
   assert.ok(find(node, "sp-remote/s2").nodes.some((child) => child.props?.bottom));
-  mouse(find(node, "sp-remote/s2"), "up");
+  mouse(find(node, "sp-remote/s2"), "mouse_up");
   assert.deepEqual(called, [["space.move", { id: "remote/s1", index: 3 }]]);
   spaces.splice(1, 2, second, remote); // The app publishes the new order after the move.
   mod.renderSidebar({});
   assert.deepEqual(order(), ["remote/t2", "remote/t1"]);
   mod.selectedMachines = null;
   node = mod.renderSidebar({});
-  mouse(find(node, "sp-remote/s1"), "down");
-  mouse(find(node, "sp-s1"), "move");
-  mouse(find(node, "sp-s1"), "up");
+  mouse(find(node, "sp-remote/s1"), "mouse_down");
+  mouse(find(node, "sp-s1"), "mouse_move");
+  mouse(find(node, "sp-s1"), "mouse_up");
   assert.equal(called.length, 1, "cross-machine drops do not move or select a space");
+  mouse(find(node, "sp-remote/s1"), "mouse_down");
+  mouse(node, "window_mouse_move", "none");
+  mouse(find(node, "sp-remote/s2"), "mouse_up");
+  assert.equal(called.length, 1, "a release outside the window does not leave a pending drag");
+  mouse(find(node, "sp-remote/s1"), "mouse_down");
+  mouse(find(node, "sp-remote/s2"), "mouse_up");
+  assert.deepEqual(called, [
+    ["space.move", { id: "remote/s1", index: 3 }],
+    ["space.move", { id: "remote/s1", index: 2 }],
+  ]);
+});
+
+test("right-click and Shift+F10 open the native menu for the targeted space without selecting it", () => {
+  const { mod, mouse, key, called, overlays } = setup({ spaces: [local, remote], machines: hosts });
+  const title = find(mod.renderSidebar({}), "sp-remote/s1");
+  mouse(title, "mouse_down", "right");
+  key(title, "shift-f10");
+  const menu = { mod: "menu", kind: "popup", width: 200, height: 260,
+    props: { tab: "space", target: { id: "remote/s1" } } };
+  assert.deepEqual(overlays, [menu, menu]);
+  assert.deepEqual(called, []);
 });
 
 test("Machine filter warns about login, even before the remote layout is listed", () => {
