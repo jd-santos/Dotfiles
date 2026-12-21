@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
@@ -22,8 +23,8 @@ function element() {
 
 function setup({ spaces = [], machines = [], agents = [], terminals = [], sharedState = new Map(), width = 300, board = false } = {}) {
   const called = [];
-  let order;
   const overlays = [];
+  let order;
   let notified = 0;
   const Ranchr = vm.runInNewContext(
     `${source.replace(/^import .*;\n/gm, "").replace("export default class Ranchr", "class Ranchr")}\nRanchr;`,
@@ -311,6 +312,53 @@ test("Machine filter warns about login, even before the remote layout is listed"
   assert.ok(texts(find(node, 'machine-option-"waiting"')).includes("Loading…"));
   assert.ok(texts(find(node, 'machine-option-"offline"')).includes("Unavailable"));
   assert.deepEqual(texts(find(node, "machine-option-null")), ["✓", "This machine"]);
+});
+
+test("a machine that needs login gets a compact, keyboard-accessible action instead of New space", () => {
+  const name = "remote with a long name";
+  const id = `machine-${JSON.stringify(name)}`;
+  const { mod, click, called } = setup({ width: 160, board: true,
+    spaces: [{ ...remote, machine: name, active: true }, { ...local, active: false }],
+    machines: [{ name: null, layout: "ready" }, { name, layout: "ready" }] });
+  mod.machineStates = new Map([[name, "needs_login"]]);
+  const render = () => mod.renderSidebar({ blocked: "warning" });
+  const grouped = render();
+  assert.ok(find(find(grouped, id), `${id}-login`));
+  assert.equal(find(grouped, `${id}-new`), undefined);
+  assert.equal(texts(grouped).includes("Needs login"), false, "status text stays in the picker");
+  mod.selectedMachines = new Set([name]);
+  const single = render();
+  assert.equal(find(single, id), undefined);
+  const button = find(single, `${id}-login`);
+  assert.deepEqual(button.props.accessibility_label, [`Log in to ${name}`]);
+  assert.deepEqual(button.props.tooltip, [`Log in to ${name}`]);
+  assert.deepEqual(button.props.tab_stop, [true]);
+  assert.deepEqual(button.props.size, [24]);
+  assert.deepEqual(called, [], "rendering never starts login");
+  assert.equal(click(button), true);
+  assert.deepEqual(called[0], ["layout.select", { stack: "center", child: "main" }]);
+  const [command, { argv, ...options }] = called[1];
+  assert.equal(command, "tab.new");
+  assert.deepEqual(options, { space: local.id, name: "SSH login" });
+  const [shell, flag, script, arg0, target] = argv;
+  // Substitute a local stand-in for hc so no real login can run.
+  const result = spawnSync(shell, [flag, `hc() { printf 'hc arg: <%s>\\n' "$@"; }; ${script.replace("exec hc", "hc")}`, arg0, target], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Reconnecting to remote with a long name over SSH\.\nComplete the SSH prompt/);
+  assert.ok(result.stdout.endsWith("hc arg: <machine>\nhc arg: <login>\nhc arg: <-->\nhc arg: <remote with a long name>\n"));
+  mod.machineStates.set(name, "connected");
+  assert.equal(find(render(), `${id}-login`), undefined);
+  assert.ok(find(render(), `${id}-new`));
+});
+
+test("login creates a local space if only remote spaces exist", () => {
+  const { mod, click, called } = setup({ spaces: [remote], machines: hosts });
+  mod.machineStates = new Map([["remote", "needs_login"]]);
+  click(find(mod.renderSidebar({}), 'machine-"remote"-login'));
+  const [command, { argv, ...options }] = called[0];
+  assert.equal(command, "space.new");
+  assert.deepEqual(options, { machine: "", tab: "SSH login" });
+  assert.equal(argv.at(-1), "remote");
 });
 
 test("Machine filter supports none, individual checkboxes, and all; one host is ungrouped", () => {

@@ -1391,8 +1391,9 @@ export default class Ranchr extends View {
 
   sidebarButton(t, id, label, icon, action, { disabled = false, selected = false, style = "" } = {}) {
     const fold = style === "fold";
+    const color = style === "login" ? t.blocked : selected || fold ? t.accent : t.muted;
     return Button.new(id).size(24).flex_none().rounded(5).flex().items_center().justify_center()
-      .text_color(disabled ? t.dim : selected || fold ? t.accent : t.muted).disabled(disabled).selected(selected)
+      .text_color(disabled ? t.dim : color).disabled(disabled).selected(selected)
       .when(selected, (el) => el.bg(t.selected))
       .when(!disabled, (el) => el.tab_stop(true).cursor_pointer()
         .hover((h) => h.bg(t.hover).text_color(t.foreground))
@@ -1548,7 +1549,22 @@ export default class Ranchr extends View {
     ];
   }
 
-  newSpaceButton(t, name) {
+  /** @param {*} t @param {ReturnType<typeof machines>[number]} host */
+  machineAction(t, { name, layout }) {
+    if (name !== null && this.machineStates?.get(name) === "needs_login") {
+      return this.sidebarButton(t, `machine-${JSON.stringify(name)}-login`, `Log in to ${name}`,
+        "mods/ranchr/key.svg", () => {
+          const localSpaces = spaces().filter((space) => space.machine === null);
+          const local = localSpaces.find((space) => space.active) ?? localSpaces[0];
+          const argv = ["sh", "-c",
+            'printf "\\nReconnecting to %s over SSH.\\nComplete the SSH prompt, then return to your remote space.\\n\\n" "$1"; exec hc machine login -- "$1"',
+            "ranchr-login", name];
+          if (boardShown()) showBoard(false);
+          if (local) run("tab.new", { space: local.id, name: "SSH login", argv });
+          else run("space.new", { machine: "", tab: "SSH login", argv });
+        }, { style: "login" });
+    }
+    if (layout !== "ready") return null;
     return this.sidebarButton(t, `machine-${JSON.stringify(name)}-new`, `New space on ${name ?? "this machine"}`,
       `${ICONS}/plus.svg`, () => run("space.new", { machine: name ?? "" }));
   }
@@ -1557,17 +1573,18 @@ export default class Ranchr extends View {
     const { name, layout } = host;
     const label = name ?? "This machine";
     const needsLogin = name !== null && this.machineStates?.get(name) === "needs_login";
-    const status = needsLogin ? "Needs login" : layout === "loading" ? "Loading spaces…" : layout === "unavailable" ? "Spaces unavailable" : null;
+    const status = needsLogin ? null : layout === "loading" ? "Loading spaces…" : layout === "unavailable" ? "Spaces unavailable" : null;
     const body = [
       ...(status ? [this.note(t, status)] : []),
       ...bodyRows,
-      ...(layout === "ready" && !machineSpaces.length ? [this.note(t, "No spaces yet.")] : []),
+      ...(!needsLogin && layout === "ready" && !machineSpaces.length ? [this.note(t, "No spaces yet.")] : []),
     ];
     if (single) return body;
+    const action = this.machineAction(t, host);
     return [
       h_flex().id(`machine-${JSON.stringify(name)}`).flex_none().items_center().mt(6).pl(5)
         .child(div().flex_1().min_w(0).truncate().text_size(11).font_medium().text_color(t.accent).tooltip(label).child(label))
-        .when(layout === "ready", (el) => el.child(this.newSpaceButton(t, name))),
+        .when(action !== null, (el) => el.child(action)),
       ...body,
     ];
   }
@@ -1626,6 +1643,7 @@ export default class Ranchr extends View {
       });
       return this.sidebarMachine(t, host, machineSpaces, single, bodyRows);
     });
+    const action = single ? this.machineAction(t, selected[0]) : null;
     return v_flex()
       .id("root").size_full().min_h(0).bg(t.chrome)
       .on_size_change((size, cx) => { if (Math.abs(size.width - this.width) > 8) { this.width = size.width; cx.notify(); } })
@@ -1636,7 +1654,7 @@ export default class Ranchr extends View {
         .when(sidebarWidth >= 210, (el) => el.child(div().id("spaces-heading").flex_none()
           .text_size(11.5).font_medium().text_color(t.dim).child("Spaces")))
         .child(div().flex_1())
-        .when(single && selected[0]?.layout === "ready", (el) => el.child(this.newSpaceButton(t, selected[0].name)))
+        .when(action !== null, (el) => el.child(action))
         .child(this.machineFilter(t, hosts, selected, sidebarWidth < 275))
         .child(this.sidebarButton(t, "pinned-only", "Show pinned agents only", `${ICONS}/pin.svg`,
           () => setShared(PIN_FILTER_KEY, !pinnedOnly), { selected: pinnedOnly }))

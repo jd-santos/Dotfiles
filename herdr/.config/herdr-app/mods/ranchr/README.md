@@ -30,8 +30,11 @@ gets a heading, but the space rows stay at the same indent. **This machine**
 is the local host.
 
 The dropdown flags machines that **Need login**, are **Unavailable**, or are
-still **Loading**. Use **+** to start a space on a ready machine, or manage
-machines in **Settings → Machines**.
+still **Loading**. Click the key icon beside a machine (or in the toolbar when
+only that machine is shown) to open a local **SSH login** tab. It prints which
+machine it’s reconnecting to before running `hc machine login`. Complete the SSH
+prompt there, then return to the remote space. Use **+** to
+start a space on a ready machine, or manage machines in **Settings → Machines**.
 
 Click a space name to switch to it. Click its chevron to show or hide agents
 without switching spaces. By default, only the active space is open; Ranchr
