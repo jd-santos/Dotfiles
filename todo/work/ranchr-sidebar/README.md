@@ -25,9 +25,16 @@ repeats the same groups and divides the available scroll area.
   filters together and use quieter, right-aligned bulk fold controls.
 - [x] Decouple agent-card disclosure from the active space and stop disclosure
   clicks from propagating. Cover independent and bulk folds in regression tests.
+- [x] Restore drag ordering on the space title and open Herdr's space menu by
+  right-click or Shift+F10. Cover both drag directions with machine filtering,
+  cross-machine rejection, and context menu targeting in regression tests.
 - [ ] Verify pointer and keyboard activation, fold controls, pinning, and drag
-  ordering in Herdr with real agents on multiple machines. Also check the
-  machine picker's **Needs login** badge.
+  ordering in Herdr with real agents on multiple machines. Check that **Rename**
+  targets the space whose menu was opened, and check the machine picker's
+  **Needs login** badge.
+- [x] Add a compact key button for machines that need login. Verify it renders
+  in Ranchr and that a local tab can launch `hc machine login` interactively.
+  The launch check used a nonexistent machine and did not contact a remote host.
 
 See the [full-window demo](../../../herdr/docs/assets/ranchr-demo.png) and
 [sidebar close-up](../../../herdr/docs/assets/ranchr-sidebar.png) captured

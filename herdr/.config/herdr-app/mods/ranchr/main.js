@@ -328,6 +328,8 @@ export default class Ranchr extends View {
       this.dragSpace = null;
       /** @type {string | null} */
       this.dropSpace = null;
+      /** @type {Map<string, import("gpui-kit").FocusHandle>} */
+      this.spaceFocus = new Map();
       if (!checking()) {
         this.refreshMachineStates(cx);
         cx.timer.every(15000, (/** @type {import("gpui-kit").Context} */ cx) => this.refreshMachineStates(cx));
@@ -1389,8 +1391,9 @@ export default class Ranchr extends View {
 
   sidebarButton(t, id, label, icon, action, { disabled = false, selected = false, style = "" } = {}) {
     const fold = style === "fold";
+    const color = style === "login" ? t.blocked : selected || fold ? t.accent : t.muted;
     return Button.new(id).size(24).flex_none().rounded(5).flex().items_center().justify_center()
-      .text_color(disabled ? t.dim : selected || fold ? t.accent : t.muted).disabled(disabled).selected(selected)
+      .text_color(disabled ? t.dim : color).disabled(disabled).selected(selected)
       .when(selected, (el) => el.bg(t.selected))
       .when(!disabled, (el) => el.tab_stop(true).cursor_pointer()
         .hover((h) => h.bg(t.hover).text_color(t.foreground))
@@ -1477,7 +1480,7 @@ export default class Ranchr extends View {
     run("pane.focus", { pane: a.pane });
   }
 
-  sidebarSpace(t, s, list, { group, matching, open, toggle, byAddress, kids }) {
+  sidebarSpace(t, s, list, { group, matching, open, toggle, byAddress, kids, focus }) {
     const to = list.indexOf(s);
     const from = list.findIndex((space) => space.id === this.dragSpace);
     const dropHere = from >= 0 && list[from].machine === s.machine && this.dropSpace === s.id && from !== to;
@@ -1488,26 +1491,40 @@ export default class Ranchr extends View {
     const notice = (glyph, color, number) => h_flex().flex_none().items_center().gap(2).text_size(11).text_color(color)
       .child(glyph).child(String(number));
     const sub = [n ? `${n} agent${n > 1 ? "s" : ""}` : null, s.branch].filter(Boolean).join(" · ");
-    const title = Button.new(`sp-${s.id}`).flex_1().min_w(0)
-      .relative().flex()
-      .px(5).py(5).gap(6).items_start()
-      .cursor_pointer().tab_stop(true).selected(Boolean(s.active))
+    const select = () => run("space.select", { id: s.id });
+    const menu = () => openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260,
+      props: { tab: "space", target: { id: s.id } } });
+    // Use a plain drag surface, like Herdr's Spaces sidebar, rather than a Button.
+    const title = h_flex().id(`sp-${s.id}`).flex_1().min_w(0)
+      .relative().px(5).py(5).gap(6).items_start()
+      .cursor_pointer().track_focus(focus).tab_stop(true).role("button")
       .focus((h) => h.rounded(5).bg(t.hover))
       .tooltip(attention ? `${s.name}: ${attention}` : s.name)
       .accessibility_label([`Open space ${s.name}`, s.machine ?? "This machine", attention].filter(Boolean).join(", "))
-      .on_click(() => run("space.select", { id: s.id }))
+      .on_click(select)
+      .on_key_down((e, cx) => {
+        if (e.keystroke === "enter" || e.keystroke === "space") select();
+        else if (e.keystroke === "shift-f10") menu();
+        else return;
+        cx.stop_propagation();
+      })
+      .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); menu(); })
       .on_mouse_down("left", () => { this.dragSpace = this.dropSpace = s.id; })
       .on_mouse_move((e, cx) => {
-        if (e.pressed_button !== "left") return this.clearSpaceDrag(cx);
+        if (e.pressed_button !== "left") return;
         const source = list.find((space) => space.id === this.dragSpace);
-        const target = source?.machine === s.machine ? s.id : null;
-        if (source && this.dropSpace !== target) { this.dropSpace = target; cx.notify(); }
+        if (source && source.machine === s.machine && this.dropSpace !== s.id) {
+          this.dropSpace = s.id;
+          cx.notify();
+        }
+      })
+      .on_hover((hovered, cx) => {
+        if (!hovered && this.dropSpace === s.id) { this.dropSpace = null; cx.notify(); }
       })
       .on_mouse_up("left", (_e, cx) => {
         const source = list.find((space) => space.id === this.dragSpace);
-        const target = this.dropSpace;
         this.clearSpaceDrag(cx);
-        if (source && source.id !== s.id && source.machine === s.machine && target === s.id) {
+        if (source && source.id !== s.id && source.machine === s.machine) {
           run("space.move", { id: source.id, index: to + 1 });
         }
       })
@@ -1532,7 +1549,22 @@ export default class Ranchr extends View {
     ];
   }
 
-  newSpaceButton(t, name) {
+  /** @param {*} t @param {ReturnType<typeof machines>[number]} host */
+  machineAction(t, { name, layout }) {
+    if (name !== null && this.machineStates?.get(name) === "needs_login") {
+      return this.sidebarButton(t, `machine-${JSON.stringify(name)}-login`, `Log in to ${name}`,
+        "mods/ranchr/key.svg", () => {
+          const localSpaces = spaces().filter((space) => space.machine === null);
+          const local = localSpaces.find((space) => space.active) ?? localSpaces[0];
+          const argv = ["sh", "-c",
+            'printf "\\nReconnecting to %s over SSH.\\nComplete the SSH prompt, then return to your remote space.\\n\\n" "$1"; exec hc machine login -- "$1"',
+            "ranchr-login", name];
+          if (boardShown()) showBoard(false);
+          if (local) run("tab.new", { space: local.id, name: "SSH login", argv });
+          else run("space.new", { machine: "", tab: "SSH login", argv });
+        }, { style: "login" });
+    }
+    if (layout !== "ready") return null;
     return this.sidebarButton(t, `machine-${JSON.stringify(name)}-new`, `New space on ${name ?? "this machine"}`,
       `${ICONS}/plus.svg`, () => run("space.new", { machine: name ?? "" }));
   }
@@ -1541,23 +1573,27 @@ export default class Ranchr extends View {
     const { name, layout } = host;
     const label = name ?? "This machine";
     const needsLogin = name !== null && this.machineStates?.get(name) === "needs_login";
-    const status = needsLogin ? "Needs login" : layout === "loading" ? "Loading spaces…" : layout === "unavailable" ? "Spaces unavailable" : null;
+    const status = needsLogin ? null : layout === "loading" ? "Loading spaces…" : layout === "unavailable" ? "Spaces unavailable" : null;
     const body = [
       ...(status ? [this.note(t, status)] : []),
       ...bodyRows,
-      ...(layout === "ready" && !machineSpaces.length ? [this.note(t, "No spaces yet.")] : []),
+      ...(!needsLogin && layout === "ready" && !machineSpaces.length ? [this.note(t, "No spaces yet.")] : []),
     ];
     if (single) return body;
+    const action = this.machineAction(t, host);
     return [
       h_flex().id(`machine-${JSON.stringify(name)}`).flex_none().items_center().mt(6).pl(5)
         .child(div().flex_1().min_w(0).truncate().text_size(11).font_medium().text_color(t.accent).tooltip(label).child(label))
-        .when(layout === "ready", (el) => el.child(this.newSpaceButton(t, name))),
+        .when(action !== null, (el) => el.child(action)),
       ...body,
     ];
   }
 
-  renderSidebar(t) {
+  /** @param {*} t @param {import("gpui-kit").Context} cx */
+  renderSidebar(t, cx) {
     const list = spaces();
+    const ids = new Set(list.map(({ id }) => id));
+    for (const id of this.spaceFocus.keys()) if (!ids.has(id)) this.spaceFocus.delete(id);
     const hosts = [...machines()];
     // A machine can need login before its layout appears in machines().
     const known = new Set(hosts.map(({ name }) => name));
@@ -1601,20 +1637,24 @@ export default class Ranchr extends View {
         const group = groups.get(s.id) ?? [];
         const matches = matching.get(s.id) ?? [];
         const open = Boolean(matches.length && isOpen(s));
-        return this.sidebarSpace(t, s, list, { group, matching: matches, open, byAddress, kids, toggle: () => changeFolds([s], !open) });
+        let focus = this.spaceFocus.get(s.id);
+        if (!focus) { focus = cx.focus_handle(); this.spaceFocus.set(s.id, focus); }
+        return this.sidebarSpace(t, s, list, { group, matching: matches, open, byAddress, kids, focus, toggle: () => changeFolds([s], !open) });
       });
       return this.sidebarMachine(t, host, machineSpaces, single, bodyRows);
     });
+    const action = single ? this.machineAction(t, selected[0]) : null;
     return v_flex()
       .id("root").size_full().min_h(0).bg(t.chrome)
       .on_size_change((size, cx) => { if (Math.abs(size.width - this.width) > 8) { this.width = size.width; cx.notify(); } })
+      .on_window_mouse_move((e, cx) => { if (e.pressed_button !== "left") this.clearSpaceDrag(cx); })
       .on_mouse_up("left", (_e, cx) => this.clearSpaceDrag(cx))
       .child(h_flex().pl(sidebarWidth < 210 ? 5 : 12).pr(sidebarWidth < 210 ? 5 : 8)
         .h(36).flex_none().gap(sidebarWidth < 210 ? 2 : 3).items_center()
         .when(sidebarWidth >= 210, (el) => el.child(div().id("spaces-heading").flex_none()
           .text_size(11.5).font_medium().text_color(t.dim).child("Spaces")))
         .child(div().flex_1())
-        .when(single && selected[0]?.layout === "ready", (el) => el.child(this.newSpaceButton(t, selected[0].name)))
+        .when(action !== null, (el) => el.child(action))
         .child(this.machineFilter(t, hosts, selected, sidebarWidth < 275))
         .child(this.sidebarButton(t, "pinned-only", "Show pinned agents only", `${ICONS}/pin.svg`,
           () => setShared(PIN_FILTER_KEY, !pinnedOnly), { selected: pinnedOnly }))
@@ -1658,7 +1698,8 @@ export default class Ranchr extends View {
         .child(this.text == null ? "Loading…" : TextView.markdown("v-md", this.text).selectable(true)));
   }
 
-  render() {
+  /** @param {import("gpui-kit").Context} cx */
+  render(cx) {
     const t = theme();
     if (this.role === "view") return this.renderView(t);
     if (this.role === "todo") return this.renderTodo(t);
@@ -1667,6 +1708,6 @@ export default class Ranchr extends View {
     if (this.role === "board") return this.renderBoard(t);
     if (this.role === "ticket") return this.renderTicket(t);
     if (this.role === "call") return this.renderCall(t);
-    return this.renderSidebar(t);
+    return this.renderSidebar(t, cx);
   }
 }

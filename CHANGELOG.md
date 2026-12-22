@@ -7,6 +7,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 ### Added
 
 - Add an `antigravity` Stow package bringing Pi-inspired UI and guardrails to Antigravity CLI: a 2-row Catppuccin Mocha ANSI `statusline.mjs` footer (path, branch, model, 80%-marked context bar, transcript cache hit %, subagents, cost, and rolling summary), `herdr-summary` (detached rolling title/summary worker publishing `antigravity.title` to Herdr Core for Ranchr and updating `/resume` while respecting `/rename`), `turn-ux` (user-only previous-turn receipts, timestamped rules, and 50%/80% context-planning advisories), `format-on-save`, `safety-gate`, global `AGENTS.md` rules, and `settings.base.json` / `mcp_config.base.json` merged by `merge-settings`.
+- Reconnect to a machine from Ranchr's sidebar. The key button opens a local **SSH login** tab when the machine needs login.
 - Select **View** in Pi's FleetView to open a background subagent's live status and recent transcript in a read-only Herdr App pane.
 - Open Pi's latest reply or a local Markdown file in a proportional-font Herdr App pane with `/read [path]`. In Ranchr, Cmd-click a recognized local Markdown link to open the same reader.
 - Read long Pi replies in a floating Herdr App reader without resizing your panes. Use `/reader` or Cmd+R on macOS to open it manually. Toolbar icons copy the full Markdown or move the displayed reply into a pane or tab, where you can select excerpts.
@@ -96,6 +97,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Fixed
 
+- Restore drag-to-reorder and the right-click **Rename** menu for spaces in Ranchr's combined sidebar.
 - Apply tracked Pi model ID updates to saved shortlists when running `merge-settings`, without resetting model choices, order, or thinking levels. This updates Codex Astra from 6.2 to 6.3.
 - Expand or collapse Ranchr spaces independently without switching the active space or pane.
 - Pi now launches even when 1Password cannot supply the OpenRouter or Parallel key. Each lookup has a two-second deadline, and a failed lookup leaves any working key intact.

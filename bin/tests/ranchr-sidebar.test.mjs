@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
@@ -11,13 +12,18 @@ function element() {
     if (key === "child") return (child) => { state.nodes.push(child); return proxy; };
     if (key === "children") return (children) => { state.nodes.push(...children); return proxy; };
     if (key === "when") return (condition, fn) => condition ? fn(proxy) : proxy;
-    return (...args) => { state.props[key] = args; return proxy; };
+    return (...args) => {
+      if (key === "on_mouse_down" || key === "on_mouse_up") (state.props[key] ??= {})[args[0]] = args[1];
+      else state.props[key] = args;
+      return proxy;
+    };
   } });
   return proxy;
 }
 
 function setup({ spaces = [], machines = [], agents = [], terminals = [], sharedState = new Map(), width = 300, board = false } = {}) {
   const called = [];
+  const overlays = [];
   let order;
   let notified = 0;
   const Ranchr = vm.runInNewContext(
@@ -28,10 +34,14 @@ function setup({ spaces = [], machines = [], agents = [], terminals = [], shared
       spaces: () => spaces, machines: () => machines, agents: () => agents, terminals: () => terminals,
       layout: () => ({ children: [{ id: "sidebar", size: { px: width } }, { id: "center", active: board ? "board" : "main" }] }),
       shared: (key) => sharedState.get(key), setShared: (key, value) => sharedState.set(key, value), setAgentOrder: (next) => { order = Array.from(next); },
-      run: (name, args) => called.push([name, { ...args }]) },
+      run: (name, args) => called.push([name, { ...args }]),
+      openOverlay: (spec) => overlays.push(JSON.parse(JSON.stringify(spec))) },
   );
   const mod = new Ranchr();
   mod.folded = new Set();
+  mod.spaceFocus = new Map();
+  const renderSidebar = mod.renderSidebar.bind(mod);
+  mod.renderSidebar = (t) => renderSidebar(t, { focus_handle: () => ({}) });
   const running = { auto: ["working"] }, blocked = { auto: ["blocked"] }, review = { auto: ["finished"] }, parked = { auto: [] };
   mod.config = { lanes: [blocked, review, parked, running] };
   mod.laneFor = (a, term) => term?.parked ? parked : a.status === "blocked" ? blocked : a.status === "done" ? review : running;
@@ -42,11 +52,14 @@ function setup({ spaces = [], machines = [], agents = [], terminals = [], shared
     node.props.on_click[0]({}, { notify: () => { notified++; }, stop_propagation: () => { stopped = true; } });
     return stopped;
   };
+  const eventContext = { notify: () => { notified++; }, stop_propagation() {} };
   const mouse = (node, event, button = "left") => {
-    const args = node.props[`on_mouse_${event}`];
-    args.at(-1)({ pressed_button: button }, { notify: () => { notified++; } });
+    const handlers = node.props[`on_${event}`];
+    if (event.endsWith("_move")) handlers[0]({ pressed_button: button }, eventContext);
+    else handlers[button]({ button }, eventContext);
   };
-  return { mod, called, click, mouse, order: () => order, notified: () => notified };
+  const key = (node, keystroke) => node.props.on_key_down[0]({ keystroke }, eventContext);
+  return { mod, called, overlays, click, mouse, key, order: () => order, notified: () => notified };
 }
 
 function find(node, id) {
@@ -66,7 +79,7 @@ const hosts = [{ name: null, layout: "ready" }, { name: "remote", layout: "ready
 
 test("each space is listed once, and its chevron opens agents without selecting the space", () => {
   const spaces = [{ ...local }, { ...remote }];
-  const { mod, click, called, order } = setup({ spaces, machines: hosts, agents: [
+  const { mod, click, key, called, order } = setup({ spaces, machines: hosts, agents: [
     agent(remote, "remote/t1", { status: "blocked" }),
     agent(local, "t1", { status: "blocked" }),
     agent(local, "t2", { pinned: true }),
@@ -97,8 +110,9 @@ test("each space is listed once, and its chevron opens agents without selecting 
   const title = find(node, "sp-remote/s1");
   assert.deepEqual(title.props.tab_stop, [true]);
   assert.deepEqual(title.props.accessibility_label, ["Open space Project, remote, 1 need you"]);
-  click(title); // Native Button activation also handles keyboard and assistive input.
-  assert.deepEqual(called, [["space.select", { id: "remote/s1" }]]);
+  click(title);
+  key(title, "enter");
+  assert.deepEqual(called, [["space.select", { id: "remote/s1" }], ["space.select", { id: "remote/s1" }]]);
   assert.equal(find(render(), "card-remote/t1"), undefined);
 });
 
@@ -249,21 +263,42 @@ test("Dragging a space moves it within its machine and Agents follows the result
   ], agents: [agent(remote, "remote/t1"), agent(second, "remote/t2")] });
   mod.selectedMachines = new Set(["remote"]);
   let node = mod.renderSidebar({});
-  mouse(find(node, "sp-remote/s1"), "down");
-  mouse(find(node, "sp-remote/s2"), "move");
+  mouse(find(node, "sp-remote/s1"), "mouse_down");
+  mouse(find(node, "sp-remote/s2"), "mouse_move");
   node = mod.renderSidebar({});
   assert.ok(find(node, "sp-remote/s2").nodes.some((child) => child.props?.bottom));
-  mouse(find(node, "sp-remote/s2"), "up");
+  mouse(find(node, "sp-remote/s2"), "mouse_up");
   assert.deepEqual(called, [["space.move", { id: "remote/s1", index: 3 }]]);
   spaces.splice(1, 2, second, remote); // The app publishes the new order after the move.
   mod.renderSidebar({});
   assert.deepEqual(order(), ["remote/t2", "remote/t1"]);
   mod.selectedMachines = null;
   node = mod.renderSidebar({});
-  mouse(find(node, "sp-remote/s1"), "down");
-  mouse(find(node, "sp-s1"), "move");
-  mouse(find(node, "sp-s1"), "up");
+  mouse(find(node, "sp-remote/s1"), "mouse_down");
+  mouse(find(node, "sp-s1"), "mouse_move");
+  mouse(find(node, "sp-s1"), "mouse_up");
   assert.equal(called.length, 1, "cross-machine drops do not move or select a space");
+  mouse(find(node, "sp-remote/s1"), "mouse_down");
+  mouse(node, "window_mouse_move", "none");
+  mouse(find(node, "sp-remote/s2"), "mouse_up");
+  assert.equal(called.length, 1, "a release outside the window does not leave a pending drag");
+  mouse(find(node, "sp-remote/s1"), "mouse_down");
+  mouse(find(node, "sp-remote/s2"), "mouse_up");
+  assert.deepEqual(called, [
+    ["space.move", { id: "remote/s1", index: 3 }],
+    ["space.move", { id: "remote/s1", index: 2 }],
+  ]);
+});
+
+test("right-click and Shift+F10 open the native menu for the targeted space without selecting it", () => {
+  const { mod, mouse, key, called, overlays } = setup({ spaces: [local, remote], machines: hosts });
+  const title = find(mod.renderSidebar({}), "sp-remote/s1");
+  mouse(title, "mouse_down", "right");
+  key(title, "shift-f10");
+  const menu = { mod: "menu", kind: "popup", width: 200, height: 260,
+    props: { tab: "space", target: { id: "remote/s1" } } };
+  assert.deepEqual(overlays, [menu, menu]);
+  assert.deepEqual(called, []);
 });
 
 test("Machine filter warns about login, even before the remote layout is listed", () => {
@@ -277,6 +312,53 @@ test("Machine filter warns about login, even before the remote layout is listed"
   assert.ok(texts(find(node, 'machine-option-"waiting"')).includes("Loading…"));
   assert.ok(texts(find(node, 'machine-option-"offline"')).includes("Unavailable"));
   assert.deepEqual(texts(find(node, "machine-option-null")), ["✓", "This machine"]);
+});
+
+test("a machine that needs login gets a compact, keyboard-accessible action instead of New space", () => {
+  const name = "remote with a long name";
+  const id = `machine-${JSON.stringify(name)}`;
+  const { mod, click, called } = setup({ width: 160, board: true,
+    spaces: [{ ...remote, machine: name, active: true }, { ...local, active: false }],
+    machines: [{ name: null, layout: "ready" }, { name, layout: "ready" }] });
+  mod.machineStates = new Map([[name, "needs_login"]]);
+  const render = () => mod.renderSidebar({ blocked: "warning" });
+  const grouped = render();
+  assert.ok(find(find(grouped, id), `${id}-login`));
+  assert.equal(find(grouped, `${id}-new`), undefined);
+  assert.equal(texts(grouped).includes("Needs login"), false, "status text stays in the picker");
+  mod.selectedMachines = new Set([name]);
+  const single = render();
+  assert.equal(find(single, id), undefined);
+  const button = find(single, `${id}-login`);
+  assert.deepEqual(button.props.accessibility_label, [`Log in to ${name}`]);
+  assert.deepEqual(button.props.tooltip, [`Log in to ${name}`]);
+  assert.deepEqual(button.props.tab_stop, [true]);
+  assert.deepEqual(button.props.size, [24]);
+  assert.deepEqual(called, [], "rendering never starts login");
+  assert.equal(click(button), true);
+  assert.deepEqual(called[0], ["layout.select", { stack: "center", child: "main" }]);
+  const [command, { argv, ...options }] = called[1];
+  assert.equal(command, "tab.new");
+  assert.deepEqual(options, { space: local.id, name: "SSH login" });
+  const [shell, flag, script, arg0, target] = argv;
+  // Substitute a local stand-in for hc so no real login can run.
+  const result = spawnSync(shell, [flag, `hc() { printf 'hc arg: <%s>\\n' "$@"; }; ${script.replace("exec hc", "hc")}`, arg0, target], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Reconnecting to remote with a long name over SSH\.\nComplete the SSH prompt/);
+  assert.ok(result.stdout.endsWith("hc arg: <machine>\nhc arg: <login>\nhc arg: <-->\nhc arg: <remote with a long name>\n"));
+  mod.machineStates.set(name, "connected");
+  assert.equal(find(render(), `${id}-login`), undefined);
+  assert.ok(find(render(), `${id}-new`));
+});
+
+test("login creates a local space if only remote spaces exist", () => {
+  const { mod, click, called } = setup({ spaces: [remote], machines: hosts });
+  mod.machineStates = new Map([["remote", "needs_login"]]);
+  click(find(mod.renderSidebar({}), 'machine-"remote"-login'));
+  const [command, { argv, ...options }] = called[0];
+  assert.equal(command, "space.new");
+  assert.deepEqual(options, { machine: "", tab: "SSH login" });
+  assert.equal(argv.at(-1), "remote");
 });
 
 test("Machine filter supports none, individual checkboxes, and all; one host is ungrouped", () => {
