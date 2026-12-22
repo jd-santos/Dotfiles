@@ -288,6 +288,22 @@ function agentTitle(a, term) {
   return clean(a.title) || (/^\d+$/.test(a.tab_name) ? a.program?.name : a.tab_name) || a.address;
 }
 
+/**
+ * @param {string} name
+ * @param {import("herdr").AgentInfo} a
+ * @param {Record<string, any> | undefined} term
+ * @param {number | undefined} helpers
+ */
+function agentDetails(name, a, term, helpers, { nested = false, settled = false } = {}) {
+  const msg = typeof term?.report?.msg === "string" ? term.report.msg.trim() : "";
+  return [
+    name,
+    settled || msg === name ? null : msg,
+    nested ? null : a.space_name,
+    !settled && helpers ? `${helpers} helper${helpers > 1 ? "s" : ""}` : null,
+  ].filter(Boolean).join("\n");
+}
+
 function duration(ms) {
   const m = Math.floor(ms / 60000);
   if (m < 1) return "now";
@@ -313,6 +329,7 @@ function statusMark(t, status) {
 }
 
 export default class Ranchr extends View {
+  /** @param {import("gpui-shell").Props | undefined} _p @param {import("gpui-kit").AsyncContext} cx */
   init(_p, cx) {
     const p = props() ?? {};
     this.role = p.view ? "view" : p.ticket ? "ticket" : p.call ? "call"
@@ -330,7 +347,9 @@ export default class Ranchr extends View {
       this.dropSpace = null;
       /** @type {Map<string, import("gpui-kit").FocusHandle>} */
       this.spaceFocus = new Map();
+      this.syncSpaceFocus(cx);
       if (!checking()) {
+        cx.timer.every(1000, (cx) => { if (this.syncSpaceFocus(cx)) cx.notify(); });
         this.refreshMachineStates(cx);
         cx.timer.every(15000, (/** @type {import("gpui-kit").Context} */ cx) => this.refreshMachineStates(cx));
       }
@@ -432,7 +451,7 @@ export default class Ranchr extends View {
   // An index card: a title line, a ruled line under it in the card's color, a few
   // lines of text, and a small footer. `rule` is a theme color. `top` aligns the
   // title line's items to the top, for a title that wraps.
-  card(t, { id, rule, head, top, lines, foot, selected, onClick, onMenu, after, wrapFoot = false }) {
+  card(t, { id, rule, head, top = false, lines, foot, selected = false, onClick = null, onMenu = null, after = null, wrapFoot = false, compact = false }) {
     const chars = Math.max(40, Math.floor(((this.width - 40) / 6.4) * 2));
     return v_flex()
       .id(id)
@@ -445,11 +464,13 @@ export default class Ranchr extends View {
       .shadow_sm()
       .when(Boolean(onClick), (el) => el.cursor_pointer().hover((s) => s.border_color(selected ? t.accent : t.input)).on_click(onClick))
       .when(Boolean(onMenu), (el) => el.on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); onMenu(); }))
-      .child(h_flex().px(10).pt(8).pb(6).gap(7).min_w(0).when(Boolean(top), (el) => el.items_start()).when(!top, (el) => el.items_center()).children(head))
-      .child(div().mx(10).h(1).bg(fade(rule, "aa")))
+      .child(h_flex().px(compact ? 6 : 10).pt(compact ? 3 : 8).pb(compact ? 3 : 6).gap(compact ? 4 : 7)
+        .min_w(0).when(Boolean(top), (el) => el.items_start()).when(!top, (el) => el.items_center()).children(head))
+      .when(!compact, (el) => el.child(div().mx(10).h(1).bg(fade(rule, "aa"))))
       .when(lines.length > 0, (el) => el.child(v_flex().px(10).pt(6).gap(2).text_size(12).text_color(t.muted)
         .children(lines.map((l, i) => div().max_h(i === 0 ? 38 : 19).overflow_hidden().child(clip(l, i === 0 ? chars : chars / 2))))))
-      .child(h_flex().px(10).pt(6).pb(7).gap(6).items_center().when(wrapFoot, (el) => el.flex_wrap()).text_size(11).text_color(t.dim).children(foot))
+      .child(h_flex().px(compact ? 6 : 10).pt(compact ? 0 : 6).pb(compact ? 3 : 7).gap(compact ? 4 : 6).items_center()
+        .when(wrapFoot, (el) => el.flex_wrap()).text_size(11).text_color(t.dim).children(foot))
       .when(Boolean(after), (el) => el.child(after));
   }
 
@@ -481,23 +502,25 @@ export default class Ranchr extends View {
     openOverlay({ mod: "ranchr", kind: "popup", width: 190, height: 40 + 31 * items, props: { call: { address: a.address, lane: lane.id } } });
   }
 
-  // The sidebar's nested cards omit the space name; board cards keep it.
-  agentCard(t, a, byAddress, kids, opts = {}) {
+  /**
+   * The title gets the full width. Only the Board needs the space name.
+   * @param {Record<string, import("gpui-kit").Color>} t
+   * @param {import("herdr").AgentInfo} a
+   * @param {Map<string, Record<string, any>>} byAddress
+   * @param {Map<string, number>} kids
+   * @param {{ lane?: NonNullable<ReturnType<typeof cleanLanes>>[number] | typeof DEFAULT_LANES[number] | null, nested?: boolean, onClick?: (() => void) | null, foot?: import("gpui-kit").Element[] }} opts
+   */
+  agentCard(t, a, byAddress, kids, { lane: currentLane = null, nested = false, onClick = null, foot = [] } = {}) {
     const term = byAddress.get(a.address);
-    const lane = opts.lane ?? this.laneFor(a, term);
-    const mine = isMine(lane); // you've made your call, so the agent's progress is beside the point
-    const report = term?.report;
-    const msg = typeof report === "object" ? report?.msg : null;
+    const lane = currentLane ?? this.laneFor(a, term);
+    const mine = isMine(lane);
     const name = agentTitle(a, term);
-    const helpers = kids.get(a.address) ?? 0;
-    const metadata = [
-      opts.nested ? null : a.space_name,
-      /^\d+$/.test(a.tab_name) ? `tab ${a.tab_name}` : a.tab_name,
-      !mine && helpers ? `${helpers} helper${helpers > 1 ? "s" : ""}` : null,
-      !mine && term?.turn ? `turn ${term.turn}` : null,
-    ].filter(Boolean).join(" · ");
+    const details = agentDetails(name, a, term, kids.get(a.address), { nested, settled: mine });
     const pic = icon(a.program, 14, t.muted);
-    // Keep the title full width. Agent identity and controls share the footer.
+    const logo = pic ? h_flex().h(21).items_center().flex_none().tooltip(a.program.name).child(pic) : null;
+    const title = div().flex_1().min_w(0).text_size(12).font_weight(400)
+      .text_color((mine || a.status === "idle") && !a.focused ? t.muted : t.foreground)
+      .tooltip(details).role("label").accessibility_label(details).child(name);
     const tip = callTip(lane, a);
     const mark = Button.new(`mk-${a.address}`).flex_none().h(21).min_w(21).px(4).rounded(5)
       .flex().items_center().justify_center().cursor_pointer().tab_stop(true)
@@ -510,20 +533,16 @@ export default class Ranchr extends View {
       id: `ag-${a.address}`,
       rule: mine ? (lane.tone ? t[lane.tone] ?? t.border : t.border) : t[a.status] ?? t.border,
       selected: a.focused,
-      onClick: opts.onClick ?? (() => run("pane.focus", { pane: a.pane })),
+      onClick: onClick ?? (() => run("pane.focus", { pane: a.pane })),
       onMenu: () => this.openCall(a, lane),
-      top: true,
-      head: [div().flex_1().min_w(0).text_size(13).font_medium()
-        .text_color((mine || a.status === "idle") && !a.focused ? t.muted : t.foreground)
-        .tooltip(name).child(name)],
-      lines: !mine && msg && msg !== name ? [msg] : [],
+      compact: nested,
+      head: [title],
+      lines: [],
       wrapFoot: true,
       foot: [
-        pic ? h_flex().h(21).items_center().flex_none().tooltip(a.program.name).child(pic) : null,
-        mark,
-        pin,
-        div().flex_1().min_w(60).truncate().tooltip(metadata).child(metadata),
-        ...(opts.foot ?? []),
+        logo, mark, pin,
+        !nested && a.space_name ? div().flex_1().min_w(48).truncate().tooltip(a.space_name).child(a.space_name) : null,
+        ...foot,
       ].filter(Boolean),
     });
   }
@@ -561,13 +580,24 @@ export default class Ranchr extends View {
       .when(Boolean(this.error), (el) => el.child(div().px(8).pt(4).text_size(11).text_color(t.blocked).child(this.error)));
   }
 
-  // A one-line agent for the board's strip lanes.
-  agentRow(t, a, text, onClick, onMenu = null) {
+  /**
+   * A one-line agent for the board's strip lanes.
+   * @param {Record<string, import("gpui-kit").Color>} t
+   * @param {import("herdr").AgentInfo} a
+   * @param {Record<string, any> | undefined} term
+   * @param {number | undefined} helpers
+   * @param {NonNullable<ReturnType<typeof cleanLanes>>[number] | typeof DEFAULT_LANES[number]} lane
+   * @param {() => void} onClick
+   */
+  agentRow(t, a, term, helpers, lane, onClick) {
+    const name = agentTitle(a, term);
+    const details = agentDetails(name, a, term, helpers, { settled: isMine(lane) });
     return h_flex()
       .id(`row-${a.address}`).flex_none().px(8).h(26).gap(7).rounded(6).items_center().cursor_pointer()
       .hover((s) => s.bg(t.hover)).on_click(onClick)
-      .when(Boolean(onMenu), (el) => el.on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); onMenu(); }))
-      .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.foreground).child(text))
+      .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.openCall(a, lane); })
+      .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.foreground)
+        .tooltip(details).role("label").accessibility_label(details).child(name))
       .child(statusMark(t, a.status) ?? div());
   }
 
@@ -1279,8 +1309,8 @@ export default class Ranchr extends View {
       error: this.error,
       controls: [this.scopeToggle(t, scope)],
       lanes: lanes.map((l) => l.strip
-        ? this.laneColumn(t, l, sorted(l).map((a) => this.agentRow(t, a, agentTitle(a, byAddress.get(a.address)), go(a), () => this.openCall(a, l))), null, 200)
-        : this.laneColumn(t, l, sorted(l).map(card))),
+        ? this.laneColumn(t, l, sorted(l).map((a) => this.agentRow(t, a, byAddress.get(a.address), kids.get(a.address), l, go(a))), null, 200)
+        : this.laneColumn(t, l, sorted(l).map(card), null, 220)),
     };
   }
 
@@ -1469,6 +1499,25 @@ export default class Ranchr extends View {
         }))));
   }
 
+  // The space list can change after init, but GPUI forbids allocating focus in render.
+  /** @param {import("gpui-kit").Context} cx */
+  syncSpaceFocus(cx) {
+    const ids = new Set(spaces().map(({ id }) => id));
+    let changed = false;
+    for (const [id, handle] of this.spaceFocus) {
+      if (ids.has(id)) continue;
+      handle.release();
+      this.spaceFocus.delete(id);
+      changed = true;
+    }
+    for (const id of ids) {
+      if (this.spaceFocus.has(id)) continue;
+      this.spaceFocus.set(id, cx.focus_handle());
+      changed = true;
+    }
+    return changed;
+  }
+
   clearSpaceDrag(cx) {
     if (this.dragSpace == null) return;
     this.dragSpace = this.dropSpace = null;
@@ -1496,9 +1545,9 @@ export default class Ranchr extends View {
       props: { tab: "space", target: { id: s.id } } });
     // Use a plain drag surface, like Herdr's Spaces sidebar, rather than a Button.
     const title = h_flex().id(`sp-${s.id}`).flex_1().min_w(0)
-      .relative().px(5).py(5).gap(6).items_start()
-      .cursor_pointer().track_focus(focus).tab_stop(true).role("button")
-      .focus((h) => h.rounded(5).bg(t.hover))
+      .relative().pl(8).pr(5).py(5).gap(6).items_start()
+      .cursor_pointer().role("button")
+      .when(Boolean(focus), (el) => el.track_focus(focus).tab_stop(true).focus((h) => h.rounded(5).bg(t.hover)))
       .tooltip(attention ? `${s.name}: ${attention}` : s.name)
       .accessibility_label([`Open space ${s.name}`, s.machine ?? "This machine", attention].filter(Boolean).join(", "))
       .on_click(select)
@@ -1531,21 +1580,23 @@ export default class Ranchr extends View {
       .when(dropHere, (el) => el.child(div().absolute().left(0).right(0).h(2).bg(t.accent)
         .when(from < to, (line) => line.bottom(0)).when(from > to, (line) => line.top(0))))
       .child(v_flex().flex_1().min_w(0).gap(1)
-        .child(div().text_size(12.5).text_color(s.active ? t.foreground : t.muted).when(s.active, (el) => el.font_medium()).truncate().child(s.name))
+        .child(div().text_size(12.5).text_color(t.foreground).font_medium().truncate().child(s.name))
         .when(Boolean(sub), (el) => el.child(div().text_size(10.5).text_color(t.dim).truncate().child(sub))))
       .when(blocked > 0, (el) => el.child(notice(div().font_bold().child("!"), t.blocked, blocked)))
       .when(unseen > 0, (el) => el.child(notice(svg("mods/ranchr/review-unseen.svg").size(10), t.accent, unseen)))
       .when(!blocked && !unseen && s.status === "working", (el) => el.child(statusMark(t, s.status)));
 
     return [
-      h_flex().flex_none().items_center().rounded(7)
+      h_flex().id(`space-row-${s.id}`).flex_none().mt(4).items_center().rounded(6)
         .when(s.active, (el) => el.bg(t.selected))
         .when(!s.active, (el) => el.hover((h) => h.bg(t.hover)))
-        .child(matching.length ? this.sidebarButton(t, `fold-${s.id}`, `${open ? "Collapse" : "Expand"} agents in ${s.name}`,
-          `${ICONS}/chevron-${open ? "down" : "right"}.svg`, toggle) : div().w(24).flex_none())
-        .child(title),
-      ...(open ? [v_flex().flex_none().pl(16).pb(4).gap(4).children(matching.map(({ agent, lane }) =>
-        this.agentCard(t, agent, byAddress, kids, { lane, nested: true, onClick: () => this.focusSidebarAgent(agent) })))] : []),
+        .child(title)
+        .when(matching.length > 0, (el) => el.child(this.sidebarButton(t, `fold-${s.id}`, `${open ? "Collapse" : "Expand"} agents in ${s.name}`,
+          `${ICONS}/chevron-${open ? "down" : "right"}.svg`, toggle))),
+      ...(open ? [v_flex().id(`space-agents-${s.id}`).flex_none()
+        .pl(16).gap(4)
+        .children(matching.map(({ agent, lane }) =>
+          this.agentCard(t, agent, byAddress, kids, { lane, nested: true, onClick: () => this.focusSidebarAgent(agent) })))] : []),
     ];
   }
 
@@ -1569,7 +1620,7 @@ export default class Ranchr extends View {
       `${ICONS}/plus.svg`, () => run("space.new", { machine: name ?? "" }));
   }
 
-  sidebarMachine(t, host, machineSpaces, single, bodyRows) {
+  sidebarMachine(t, host, machineSpaces, single, bodyRows, separated = false) {
     const { name, layout } = host;
     const label = name ?? "This machine";
     const needsLogin = name !== null && this.machineStates?.get(name) === "needs_login";
@@ -1581,19 +1632,19 @@ export default class Ranchr extends View {
     ];
     if (single) return body;
     const action = this.machineAction(t, host);
+    const key = JSON.stringify(name);
     return [
-      h_flex().id(`machine-${JSON.stringify(name)}`).flex_none().items_center().mt(6).pl(5)
+      ...(separated ? [div().id(`machine-divider-${key}`).flex_none().mt(6).h(1).bg(fade(t.accent, "40"))] : []),
+      h_flex().id(`machine-${key}`).flex_none().items_center().mt(separated ? 2 : 6).pl(5)
         .child(div().flex_1().min_w(0).truncate().text_size(11).font_medium().text_color(t.accent).tooltip(label).child(label))
         .when(action !== null, (el) => el.child(action)),
       ...body,
     ];
   }
 
-  /** @param {*} t @param {import("gpui-kit").Context} cx */
-  renderSidebar(t, cx) {
+  /** @param {*} t */
+  renderSidebar(t) {
     const list = spaces();
-    const ids = new Set(list.map(({ id }) => id));
-    for (const id of this.spaceFocus.keys()) if (!ids.has(id)) this.spaceFocus.delete(id);
     const hosts = [...machines()];
     // A machine can need login before its layout appears in machines().
     const known = new Set(hosts.map(({ name }) => name));
@@ -1626,22 +1677,21 @@ export default class Ranchr extends View {
       return v_flex().size_full().items_center().bg(t.chrome)
         .child(this.sidebarButton(t, "open-sidebar", "Expand sidebar", `${ICONS}/panel-left.svg`, () => {
           setShared("sidebar.collapsed", false);
-          run("layout.resize", { id: "sidebar", px: shared("sidebar.width") ?? 300 });
+          run("layout.resize", { id: "sidebar", px: shared("sidebar.width") ?? 240 });
         }));
     }
 
     const single = selected.length === 1;
-    const rows = selected.flatMap((host) => {
+    const rows = selected.flatMap((host, index) => {
       const machineSpaces = byMachine.get(host.name) ?? [];
       const bodyRows = machineSpaces.flatMap((s) => {
         const group = groups.get(s.id) ?? [];
         const matches = matching.get(s.id) ?? [];
         const open = Boolean(matches.length && isOpen(s));
-        let focus = this.spaceFocus.get(s.id);
-        if (!focus) { focus = cx.focus_handle(); this.spaceFocus.set(s.id, focus); }
+        const focus = this.spaceFocus.get(s.id);
         return this.sidebarSpace(t, s, list, { group, matching: matches, open, byAddress, kids, focus, toggle: () => changeFolds([s], !open) });
       });
-      return this.sidebarMachine(t, host, machineSpaces, single, bodyRows);
+      return this.sidebarMachine(t, host, machineSpaces, single, bodyRows, index > 0);
     });
     const action = single ? this.machineAction(t, selected[0]) : null;
     return v_flex()
@@ -1698,8 +1748,7 @@ export default class Ranchr extends View {
         .child(this.text == null ? "Loading…" : TextView.markdown("v-md", this.text).selectable(true)));
   }
 
-  /** @param {import("gpui-kit").Context} cx */
-  render(cx) {
+  render() {
     const t = theme();
     if (this.role === "view") return this.renderView(t);
     if (this.role === "todo") return this.renderTodo(t);
@@ -1708,6 +1757,16 @@ export default class Ranchr extends View {
     if (this.role === "board") return this.renderBoard(t);
     if (this.role === "ticket") return this.renderTicket(t);
     if (this.role === "call") return this.renderCall(t);
-    return this.renderSidebar(t, cx);
+    try {
+      return this.renderSidebar(t);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const details = error instanceof Error && error.stack ? error.stack : message;
+      return v_flex().size_full().p(10).gap(6)
+        .child(this.note(t, "Couldn't render the Ranchr sidebar.", t.blocked))
+        .child(this.note(t, message))
+        .child(Button.new("copy-sidebar-error").tab_stop(true).tooltip("Copy error details")
+          .on_click((_e, cx) => cx.write_to_clipboard(details)).child("Copy error"));
+    }
   }
 }

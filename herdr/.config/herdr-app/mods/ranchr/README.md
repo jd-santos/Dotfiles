@@ -26,8 +26,8 @@ keeps its review badge while folded.
 The machine dropdown in **Spaces** shows all machines by default. Check the
 machines you want to see, or use **Select all** and **Select none**. With one
 machine selected, there is no machine heading. With several selected, each
-gets a heading, but the space rows stay at the same indent. **This machine**
-is the local host.
+gets a heading, with a thin accent line between machine groups. Space rows
+stay aligned across machines. **This machine** is the local host.
 
 The dropdown flags machines that **Need login**, are **Unavailable**, or are
 still **Loading**. Click the key icon beside a machine (or in the toolbar when
@@ -36,8 +36,9 @@ machine it’s reconnecting to before running `hc machine login`. Complete the S
 prompt there, then return to the remote space. Use **+** to
 start a space on a ready machine, or manage machines in **Settings → Machines**.
 
-Click a space name to switch to it. Click its chevron to show or hide agents
-without switching spaces. By default, only the active space is open; Ranchr
+Click a space name to switch to it. Click the chevron on the right to show or
+hide agents without switching spaces. Expanded agents sit just below their
+space and are slightly indented. By default, only the active space is open; Ranchr
 remembers explicit choices. The two buttons beside the machine filter expand
 or collapse agents in all shown spaces without changing the active pane.
 Use the toolbar pin to show only pinned agents. It hides unpinned cards,
@@ -48,12 +49,9 @@ it. Right-click a space name (or focus it and press **Shift+F10**) and choose
 
 ## Agent cards
 
-Each card shows:
-
-1. Its title, wrapping across the full card width.
-2. What it reports it is doing now, up to two lines.
-3. Its agent logo, status mark, pin button, and tab details. Board cards also show the
-   space. Hover over truncated text to read it in full.
+The title uses the full card width and wraps if needed. The agent logo, status
+mark, and pin sit beneath it. Board cards also show the space name. Hover over
+an agent title to see its full title, reported activity, and any running helpers.
 
 Pi and Antigravity cards use their generated conversation short titles instead
 of generic or empty terminal titles (`Pi - …`). Pi's `herdr-jd.ts` extension
@@ -72,8 +70,8 @@ own title or clears it if it has none. Lifecycle status reports are unchanged.
 
 The sidebar sorts cards in the board's lane order: **Needs you**, **Review**
 with the longest-waiting on top, **Parked**, running agents, then **Done**.
-Parked and Done cards are dimmed and drop the message and turn, because
-you've already made your call.
+Parked and Done cards are dimmed and omit activity and helper counts from the
+tooltip, because you've already made your call.
 
 | Mark | Means |
 | --- | --- |
@@ -84,7 +82,7 @@ you've already made your call.
 | Bookmark | Parked: you're putting it off, on purpose. |
 | Check | Done: you've accepted the work. |
 
-Click the footer pin to pin or unpin the agent. Pins sort first in their
+Click the pin to pin or unpin the agent. Pins sort first in their
 space or Board lane and don't replace the agent's status or your lane choice.
 
 Click the status mark, or right-click the card, to change your call: a small menu
@@ -384,6 +382,10 @@ old version. After editing `main.js` in the repo, touch the link
 (`touch -h ~/.config/herdr-app/mods/ranchr/main.js`). If that is not enough,
 switch layouts away and back. Check the mod with
 `herdr-app check ~/.config/herdr-app/mods/ranchr`.
+
+If Ranchr catches a sidebar render error, **Copy error** copies the message
+and stack trace. For errors shown by Herdr itself, run `herdr-app status`.
+Review error details for local paths before sharing them.
 
 The mod is a single file on purpose: Herdr refuses `import "./x.js"` when the
 file resolves outside the mod folder, which every Stow link does.

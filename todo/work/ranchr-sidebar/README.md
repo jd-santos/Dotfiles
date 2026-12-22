@@ -23,11 +23,19 @@ repeats the same groups and divides the available scroll area.
 - [x] Give the whole card header to the title, with no card-level line cap.
   Move the agent logo, status, and pin to the footer. Keep machine and pin
   filters together and use quieter, right-aligned bulk fold controls.
+- [x] Narrow the default sidebar and simplify agent cards. Keep a full-width
+  title, put the controls below it, and move activity to the title tooltip.
+  Remove the tab and turn counters from the display without changing lane logic.
+  Verified with sample cards at 160 and 240 px and 35 Ranchr JavaScript tests.
 - [x] Decouple agent-card disclosure from the active space and stop disclosure
   clicks from propagating. Cover independent and bulk folds in regression tests.
 - [x] Restore drag ordering on the space title and open Herdr's space menu by
   right-click or Shift+F10. Cover both drag directions with machine filtering,
   cross-machine rejection, and context menu targeting in regression tests.
+- [x] Keep space focus handles out of render. Add a **Copy error** button for
+  sidebar render failures Ranchr can catch.
+- [ ] Ask Herdr upstream to add **Copy details** to its native mod error panel.
+  That panel also covers failures Ranchr can't catch, such as mod load errors.
 - [ ] Verify pointer and keyboard activation, fold controls, pinning, and drag
   ordering in Herdr with real agents on multiple machines. Check that **Rename**
   targets the space whose menu was opened, and check the machine picker's

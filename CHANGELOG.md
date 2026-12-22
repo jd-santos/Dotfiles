@@ -46,6 +46,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 - Replace GPT-6.2 Astra with GPT-6.3 Astra in Pi's Codex model shortlist. The default remains GPT-6.2 Sol.
 - Group Ranchr's Files, Changes, Todo, and Board actions apart from the scrolling tabs. Show those actions as icons with hover labels.
+- Narrow Ranchr's default sidebar. Keep agent titles full width, move activity to hover, and hide tab and turn counters. Align space names on the left, move chevrons to the right, and separate machines with a thin accent line.
 - Rename the Card File mod, layout, theme, and source helpers to Ranchr. See the [upgrade steps](herdr/docs/app.md#ranchr-layout) for local config and custom sources.
 - Keep Pi's conversation titles in Herdr App after Pi exits. A replacement session publishes its own title or clears the old one if it has none.
 - Replace Ranchr's separate Spaces and Agents lists with one sidebar. Expand or collapse agents per space or in bulk, and use the toolbar pin to show only pinned agents. Space rows keep their attention counts even when agent cards are hidden. Machines appear as headings when several are shown, and spaces can still be reordered within each machine. Card titles wrap across the full width, with the agent icon and controls in the footer.
@@ -98,6 +99,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 ### Fixed
 
 - Restore drag-to-reorder and the right-click **Rename** menu for spaces in Ranchr's combined sidebar.
+- Fix Ranchr sidebar rendering when space rows need keyboard focus handles. Add **Copy error** for sidebar render failures Ranchr can catch.
 - Apply tracked Pi model ID updates to saved shortlists when running `merge-settings`, without resetting model choices, order, or thinking levels. This updates Codex Astra from 6.2 to 6.3.
 - Expand or collapse Ranchr spaces independently without switching the active space or pane.
 - Pi now launches even when 1Password cannot supply the OpenRouter or Parallel key. Each lookup has a two-second deadline, and a failed lookup leaves any working key intact.

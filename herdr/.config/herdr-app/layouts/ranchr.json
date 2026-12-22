@@ -21,7 +21,7 @@
       "id": "sidebar",
       "type": "column",
       "size": {
-        "px": 300
+        "px": 240
       },
       "min": 44,
       "max": 560,

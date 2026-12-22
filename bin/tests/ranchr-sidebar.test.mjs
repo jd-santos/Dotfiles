@@ -28,10 +28,11 @@ function setup({ spaces = [], machines = [], agents = [], terminals = [], shared
   let notified = 0;
   const Ranchr = vm.runInNewContext(
     `${source.replace(/^import .*;\n/gm, "").replace("export default class Ranchr", "class Ranchr")}\nRanchr;`,
-    { View: class {}, div: element, h_flex: element, v_flex: element, svg: element,
+    { Error, View: class {}, div: element, h_flex: element, v_flex: element, svg: element,
       Button: { new: (id) => element().id(id) }, Checkbox: { new: (id) => element().id(id) },
       Popover: { new: (id) => element().id(id) },
       spaces: () => spaces, machines: () => machines, agents: () => agents, terminals: () => terminals,
+      theme: () => ({}),
       layout: () => ({ children: [{ id: "sidebar", size: { px: width } }, { id: "center", active: board ? "board" : "main" }] }),
       shared: (key) => sharedState.get(key), setShared: (key, value) => sharedState.set(key, value), setAgentOrder: (next) => { order = Array.from(next); },
       run: (name, args) => called.push([name, { ...args }]),
@@ -40,8 +41,7 @@ function setup({ spaces = [], machines = [], agents = [], terminals = [], shared
   const mod = new Ranchr();
   mod.folded = new Set();
   mod.spaceFocus = new Map();
-  const renderSidebar = mod.renderSidebar.bind(mod);
-  mod.renderSidebar = (t) => renderSidebar(t, { focus_handle: () => ({}) });
+  mod.syncSpaceFocus({ focus_handle: () => ({ release() {} }) });
   const running = { auto: ["working"] }, blocked = { auto: ["blocked"] }, review = { auto: ["finished"] }, parked = { auto: [] };
   mod.config = { lanes: [blocked, review, parked, running] };
   mod.laneFor = (a, term) => term?.parked ? parked : a.status === "blocked" ? blocked : a.status === "done" ? review : running;
@@ -76,6 +76,42 @@ const remote = { id: "remote/s1", name: "Project", machine: "remote" };
 const agent = (space, address, props = {}) => ({ space: space.id, space_name: space.name, address, status: "working", pinned: false, seq: 1, ...props });
 
 const hosts = [{ name: null, layout: "ready" }, { name: "remote", layout: "ready" }];
+
+test("new spaces render before focus is synchronized and stale handles are released", () => {
+  const spaces = [local];
+  const { mod, key, called } = setup({ spaces, machines: hosts });
+  const localHandle = mod.spaceFocus.get(local.id);
+  spaces.push(remote);
+  const render = () => mod.renderSidebar({}, { focus_handle: () => assert.fail("focus allocated during render") });
+  assert.ok(find(render(), "sp-remote/s1"));
+  assert.equal(find(render(), "sp-remote/s1").props.track_focus, undefined);
+  let released = 0;
+  const handle = { release: () => { released++; } };
+  const cx = { focus_handle: () => handle };
+  assert.equal(mod.syncSpaceFocus(cx), true);
+  assert.equal(mod.spaceFocus.get(local.id), localHandle);
+  const row = find(render(), "sp-remote/s1");
+  assert.deepEqual(row.props.track_focus, [handle]);
+  key(row, "enter");
+  assert.deepEqual(called, [["space.select", { id: remote.id }]]);
+  assert.equal(mod.syncSpaceFocus(cx), false);
+  spaces.pop();
+  assert.equal(mod.syncSpaceFocus(cx), true);
+  assert.equal(released, 1);
+});
+
+test("a sidebar render error can be copied and does not stick after recovery", () => {
+  const { mod } = setup({ spaces: [local], machines: hosts });
+  const renderSidebar = mod.renderSidebar.bind(mod);
+  mod.renderSidebar = () => { throw new Error("Example render failure"); };
+  const fallback = mod.render();
+  assert.ok(texts(fallback).includes("Example render failure"));
+  let copied;
+  find(fallback, "copy-sidebar-error").props.on_click[0]({}, { write_to_clipboard: (text) => { copied = text; } });
+  assert.match(copied, /Error: Example render failure\n\s+at /);
+  mod.renderSidebar = renderSidebar;
+  assert.ok(find(mod.render(), "sp-s1"));
+});
 
 test("each space is listed once, and its chevron opens agents without selecting the space", () => {
   const spaces = [{ ...local }, { ...remote }];
@@ -228,6 +264,39 @@ test("the compact rail can reopen the full sidebar", () => {
   assert.equal(find(node, "machine-filter"), undefined);
   click(find(node, "open-sidebar"));
   assert.deepEqual(called, [["layout.resize", { id: "sidebar", px: 220 }]]);
+});
+
+test("space rows share a left edge, and only the active space has a resting highlight", () => {
+  const { mod, click } = setup({ spaces: [local, remote], machines: hosts, agents: [agent(remote, "remote/t1")] });
+  const theme = { selected: "#3e2c35", surface: "#252321" };
+  let node = mod.renderSidebar(theme);
+  const active = find(node, "space-row-s1");
+  const folded = find(node, "space-row-remote/s1");
+  assert.deepEqual(active.props.bg, [theme.selected]);
+  assert.equal(folded.props.bg, undefined);
+  assert.deepEqual(folded.props.mt, [4]);
+  assert.deepEqual(active.nodes[0].props.id, ["sp-s1"]);
+  assert.deepEqual(folded.nodes.map((child) => child.props.id[0]), ["sp-remote/s1", "fold-remote/s1"]);
+  assert.equal(find(node, "space-agents-remote/s1"), undefined);
+  click(find(node, "fold-remote/s1"));
+  node = mod.renderSidebar(theme);
+  const children = find(node, "space-agents-remote/s1");
+  assert.equal(children.props.border_l, undefined);
+  assert.deepEqual(children.props.pl, [16]);
+  assert.ok(find(children, "card-remote/t1"));
+});
+
+test("machine rules appear only between visible groups", () => {
+  const { mod } = setup({ spaces: [local, remote], machines: hosts });
+  const theme = { accent: "#ffb0db" };
+  const node = mod.renderSidebar(theme);
+  const tree = find(node, "ranchr-space-tree");
+  assert.deepEqual(tree.nodes.map((child) => child.props.id[0]), [
+    "machine-null", "space-row-s1", 'machine-divider-"remote"', 'machine-"remote"', "space-row-remote/s1",
+  ]);
+  assert.deepEqual(find(node, 'machine-divider-"remote"').props.bg, ["#ffb0db40"]);
+  mod.selectedMachines = new Set(["remote"]);
+  assert.equal(find(mod.renderSidebar(theme), 'machine-divider-"remote"'), undefined);
 });
 
 test("Spaces groups all machines by default, with non-collapsible headings and per-host actions", () => {
