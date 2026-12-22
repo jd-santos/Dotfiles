@@ -121,7 +121,7 @@ These live in [`.pi/agent/extensions/`](.pi/agent/extensions/). The UI extension
 | `tps-tracker.ts` | Live generation speed in the working spinner and an end-of-run receipt in the transcript |
 | `usage.ts` | `/usage` for deduplicated Pi, child-agent, and Codex CLI usage plus Codex subscription allowance. The allowance lookup is shared with `codex-limits.ts` through `lib/codex-allowance.ts`. |
 | `lg.ts` | Scripted Git change summaries, without asking the model to count lines |
-| `btw.ts` | Side questions in an isolated overlay, with full context or `--last [N]`, direct send, and visible usage |
+| `btw.ts` | Side chat with follow-ups, scoped context, usage receipts, and local session save |
 | `herdr-jd.ts` | Generated short titles for Herdr App's Ranchr via non-expiring Core terminal labels, plus the legacy TUI metadata transport. Run `/reload` in existing Pi sessions to restore stored titles. The separate `herdr-agent-state.ts` integration is generated locally by `scripts/setup-herdr`. |
 | `herdr-markdown-reader.ts` | Read long replies in a floating Herdr App reader, or open Markdown in a split |
 | `promptfoo-export.ts` | Export the active conversation branch as a promptfoo evaluation starter |
@@ -164,7 +164,7 @@ The permission commands are listed above. These are the other everyday entry poi
 | `/model`, `Ctrl+P`, `/scoped-models` | Full model picker, cycle the shortlist, or change the shortlist |
 | `/shell [compact\|details]` | Toggle or select footer detail |
 | `/summary [text\|clear]` | Show, set, or clear the session summary |
-| `/btw [--last [N]] question` | Ask a side question without steering the main agent; bare `--last` selects one exchange |
+| `/btw [--last [N]] [question]` | Open a side chat or send a question directly. `--last` alone selects one exchange. |
 | `/read [path]` | Read the latest reply or a local Markdown file in a [Herdr App split](docs/reference.md#herdr-markdown-reader) |
 | `/reader [on\|off]` | Open or focus the [floating reply reader](docs/reference.md#herdr-markdown-reader); `on` and `off` control automatic opening. `Cmd+R` on macOS (`Ctrl+Alt+R` elsewhere) opens or focuses it. `Esc` closes it while focused. Toolbar icons copy the Markdown or open the reply in a pane or tab. |
 | `/lg [--staged\|--all]` | Unstaged + untracked changes by default; optionally staged or all changes against `HEAD` |
@@ -177,7 +177,7 @@ The permission commands are listed above. These are the other everyday entry poi
 | `/ship [instructions]` | Review and deliver ready work |
 | `/reload` | Reload extensions, prompts, skills, and MCP configuration |
 
-Type `/btw` to see its hint below the prompt. Add your question and press Enter to send it directly to the current model in a separate request. The main agent keeps working; Esc cancels only the side request. Full-context cache reuse is best effort, not a promised discount. API calls have conservative estimate budgets; Codex subscription quota impact remains unknown and is explicitly disclosed. [Scope, cost safeguards, and limitations](docs/reference.md#side-questions)
+Run `/btw` to open a side chat, or use `/btw your question` to send directly. Ask follow-ups in a tinted overlay while the main agent keeps working. Press Ctrl+S to save a separate local Pi session, then use `/resume` to continue it. Esc closes the overlay and cancels only its request. [Scope, cost safeguards, and limitations](docs/reference.md#side-questions)
 
 ## Install and configure
 

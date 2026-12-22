@@ -478,9 +478,10 @@ Formatters must be on `$PATH`.
 
 ## Side questions
 
-`btw.ts` registers `/btw` as an interactive-only extension command. It runs a separate request on the selected model, without submitting a parent prompt, steering, waiting for the main run, executing tools, or changing session settings. The answer lives in a dismissible overlay, not the main model history.
+`btw.ts` registers `/btw` as an interactive-only side chat. It sends separate requests on the selected model without steering the main agent, running tools, or changing session settings. The side transcript stays out of the main model history.
 
 ```text
+/btw
 /btw Why did we choose this approach?
 /btw --last Why did we choose this approach?
 /btw --last 3 What changed between these attempts?
@@ -490,11 +491,13 @@ Formatters must be on `$PATH`.
 - Bare `--last`, `--last 1`, and `--last -1` all select the latest user exchange. Positive `N` selects up to the last N available exchanges. Each exchange starts with a real user request and includes its finalized assistant and tool messages. Injected instructions do not count as requests.
 - Limited-history mode retains system instructions and tool declarations, but excludes older conversation and summaries. It never silently expands to full history. Use `--last -- 42 is what?` when a question starts with a number.
 - When the main agent is working, the side model is told it has a **partial exchange**. The snapshot includes finalized messages only and omits unmatched tool-call/result blocks.
-- Type `/btw` with no arguments to see the slash-menu description below the prompt. Add a question and press Enter to send it without a second confirmation. Esc or Ctrl+C cancels/dismisses only the side request. Arrow keys, PgUp/PgDn, Home/End, or j/k scroll. Only one BTW overlay can be open at once. There is no side-agent tool loop, compaction option, or automatic retry.
+- Press Enter on bare `/btw` to open the question box. You can also use `/btw --last 3` to open it with a narrower scope, or put a question on the command line to send it immediately.
+- After an answer, type a follow-up in the same overlay. Follow-ups use the main context captured at the first question and the completed side exchanges. They do not pick up later main messages. Use Up/Down or PgUp/PgDn to scroll. Esc or Ctrl+C closes the overlay and cancels only its active request. There is no side-agent tool loop, compaction option, or automatic retry.
+- After an answer, Ctrl+S saves a local **BTW side chat** session without switching to it or sending another request. Open it with `/resume` after the main run, or from another Pi instance, and use Pi's `/export` there if needed. The saved copy includes the selected main context and completed side turns, but not the side-request instructions or in-progress answers. It links to the parent and resumes with normal Pi tools. Review the copy before sharing: it can include main prompts and tool output. Saving is unavailable under `--no-session`.
 
 ### Cost safeguards and accounting
 
-The overlay opens in a waiting state, then shows the streaming answer and a Usage section. The footer shows available actions and, when there is room, the visible line range. On very small terminals, the frame gives way to more space for the text.
+The overlay uses the active theme's `customMessageBg` and draws no inner border. The overlay streams each answer and puts its usage below it. The footer shows available actions; the title shows scroll position when the transcript overflows.
 
 For API requests, the extension estimates uncached catalog cost using serialized request bytes as a deliberately pessimistic text-token proxy, the highest listed pricing tier, cache-write allowance, and 2,048 output tokens. The default limits are **$1 per request** and **$5 reserved per session**. Override them at launch with `--btw-max-cost 2 --btw-session-budget 10`. Unknown or zero catalog pricing blocks API dispatch. These are estimate gates, not provider-enforced billing caps: multimodal accounting, routing, service tiers, and catalog changes can differ from estimates.
 
@@ -510,7 +513,7 @@ The extension observes main-request context and appends finalized branch message
 
 Matching prefixes improve the chance of reuse on [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching) and [OpenRouter](https://openrouter.ai/docs/features/prompt-caching), but expiration, routing, provider fallback, model changes, or cache breakpoints can still cause a miss. No supported backend offers an enforceable cache-hit-only switch. `--last` usually changes the prefix, so its smaller request must be evaluated independently of full-history cache discounts. Anthropic's adapter can move cache annotations or merge adjacent user messages; these cases are reported as unverified rather than advertised as preserved cache hits.
 
-Supported adapter families are OpenAI Responses, Codex Responses, Chat Completions (including OpenRouter), and Anthropic Messages. Other APIs and non-interactive modes are rejected. After reload or session navigation, the extension uses canonical branch context when possible; if no prompt/tool snapshot exists, it asks for one main conversation request first. Session shutdown/replacement or tree navigation closes the overlay and cancels only its request.
+Supported adapter families are OpenAI Responses, Codex Responses, Chat Completions (including OpenRouter), and Anthropic Messages. Other APIs and non-interactive modes are rejected. After reload or session navigation, the extension falls back to canonical branch context when it has no matching request snapshot. A fresh session uses Pi's current system prompt without the observed tool declarations. Session shutdown/replacement or tree navigation closes the overlay and cancels only its request.
 
 ### Validation
 
@@ -520,7 +523,7 @@ Run the offline regression and installed-adapter serialization checks:
 node --test pi/.pi/agent/extensions/tests/btw*.test.mjs
 ```
 
-Serialization tests use synthetic credentials and stop before network dispatch. They verify request construction, not real cache hits. When the globally installed `pi-lens` package provides TypeScript, the suite also typechecks the three source modules against the installed Pi SDK, without adding dependencies or type stubs to this repository. Live cache reuse, subscription quota effects, and concurrent overlay behavior still need a user-approved smoke test. Run `/reload` to load the extension, check the hint by typing `/btw`, and submit a question during a main run only if you accept the potential charges or quota use.
+Serialization tests use synthetic credentials and stop before network dispatch. They verify request construction, not real cache hits. When the globally installed `pi-lens` package provides TypeScript, the suite also typechecks the three source modules against the installed Pi SDK, without adding dependencies or type stubs to this repository. Live cache reuse, subscription quota effects, and concurrent overlay behavior still need a user-approved smoke test. Run `/reload` to load the extension. Open `/btw` to check the composer without sending a request. Ask a question and follow-up during a main run only if you accept the potential charges or quota use.
 
 ## Git summary
 

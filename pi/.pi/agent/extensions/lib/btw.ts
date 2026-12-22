@@ -1,11 +1,18 @@
 import { Buffer } from "node:buffer";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { Api, AssistantMessage, Message, Model } from "@earendil-works/pi-ai";
+import type { Api, AssistantMessage, Message, Model, UserMessage } from "@earendil-works/pi-ai";
 
 export const BTW_OUTPUT_LIMIT = 2048;
 export const BTW_TIMEOUT_MS = 120_000;
-export const BTW_DESCRIPTION = "Ask a side question; --last [N] uses recent exchanges (default 1 with --last)";
-export const BTW_USAGE = "Usage: /btw [--last [N]] question (bare --last means one exchange)";
+export const BTW_DESCRIPTION = "Open a side chat without interrupting the main conversation";
+export const BTW_HINT = "Enter opens side chat · Or type /btw your question";
+export const BTW_USAGE = "Usage: /btw [--last [N]] [question] (bare --last means one exchange)";
+
+export interface BtwTurn {
+	question: UserMessage & { content: string };
+	answer: AssistantMessage;
+	receipt: string;
+}
 
 export function parseBtwArgs(args: string): { question: string; last?: number } {
 	let text = args.trim();
@@ -23,7 +30,6 @@ export function parseBtwArgs(args: string): { question: string; last?: number } 
 	}
 	if (text.startsWith("-- ")) text = text.slice(3).trimStart();
 	else if (text.startsWith("--")) throw new Error(BTW_USAGE);
-	if (!text) throw new Error(BTW_USAGE);
 	return { question: text, last };
 }
 
@@ -82,7 +88,9 @@ export function prepareBtwPayload(generated: Payload, baseline: Payload | undefi
 	delete payload.conversation;
 	delete payload.background;
 	if ("store" in payload) payload.store = false;
-	payload.tool_choice = model.api === "anthropic-messages" ? { type: "none" } : "none";
+	if (Array.isArray(payload.tools) && payload.tools.length) {
+		payload.tool_choice = model.api === "anthropic-messages" ? { type: "none" } : "none";
+	} else delete payload.tool_choice;
 	if (model.api === "openai-responses") payload.max_output_tokens = BTW_OUTPUT_LIMIT;
 	else if (model.api === "openai-completions") {
 		if ("max_completion_tokens" in payload) payload.max_completion_tokens = BTW_OUTPUT_LIMIT;
