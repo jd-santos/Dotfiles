@@ -4,7 +4,10 @@ Ranchr is a Herdr App layout for keeping track of coding agents across local
 and remote machines. See who needs an answer, pick up finished turns for
 review, and jump to the right terminal.
 
-![Ranchr with agents grouped by space on the left, a terminal in the center, and a Todo checklist on the right.](../../../../docs/assets/ranchr-demo.png)
+![Web app and Docs agents grouped by space in the sidebar and by lane on the Board.](../../../../docs/assets/ranchr-board.png)
+
+[Watch the 10-second demo](../../../../docs/assets/ranchr-review.gif): open an
+agent from **Review**, check its terminal, then mark it **Done**.
 
 ## Get started
 
