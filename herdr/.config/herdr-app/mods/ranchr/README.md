@@ -4,10 +4,7 @@ Ranchr is a Herdr App layout for keeping track of coding agents across local
 and remote machines. See who needs an answer, pick up finished turns for
 review, and jump to the right terminal.
 
-![Web app and Docs agents grouped by space in the sidebar and by lane on the Board.](../../../../docs/assets/ranchr-board.png)
-
-[Watch the 10-second demo](../../../../docs/assets/ranchr-review.gif): open an
-agent from **Review**, check its terminal, then mark it **Done**.
+![Pi reviewing CSV import tests, with other agents grouped under Web app and Docs in the sidebar.](../../../../docs/assets/ranchr-pi.png)
 
 ## Get started
 
@@ -21,6 +18,8 @@ agent from **Review**, check its terminal, then mark it **Done**.
 
 Open **Board** from the tab bar to see agents by lane. Use **This space** or
 **All** to set its scope. Click an agent to return to its terminal.
+
+![The same Web app and Docs agents on the Board, grouped by lane instead of by space.](../../../../docs/assets/ranchr-board.png)
 
 | Lane | What it means |
 | --- | --- |
@@ -43,7 +42,7 @@ normally clears your decision. A blocked agent takes precedence.
 - **Reconnect:** If a machine says **Need login**, click the key icon and
   complete the prompt in the **SSH login** tab.
 
-[See the sidebar up close.](../../../../docs/assets/ranchr-sidebar.png)
+<img src="../../../../docs/assets/ranchr-sidebar.png" width="290" alt="Sidebar close-up with Reading list spaces on two machines and a remote agent marked Needs you.">
 
 ## Keep the work beside the terminal
 
