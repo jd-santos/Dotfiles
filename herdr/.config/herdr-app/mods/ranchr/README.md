@@ -19,9 +19,9 @@ It affects only layouts that use it. See the [Apache-2.0 license](../../../../do
 
 ## Spaces and machines
 
-[See the sidebar up close](../../../../docs/assets/ranchr-sidebar.png). In the
-sample, both machines have a **Reading list** space, and **Documentation**
-keeps its review badge while folded.
+[See the sidebar up close](../../../../docs/assets/ranchr-sidebar.png). The
+sample shows a **Reading list** space on each machine, with **Documentation**
+collapsed and a remote agent waiting for an answer.
 
 The machine dropdown in **Spaces** shows all machines by default. Check the
 machines you want to see, or use **Select all** and **Select none**. With one
@@ -38,8 +38,8 @@ start a space on a ready machine, or manage machines in **Settings → Machines*
 
 Click a space name to switch to it. Click the chevron on the right to show or
 hide agents without switching spaces. Expanded agents sit just below their
-space and are slightly indented. By default, only the active space is open; Ranchr
-remembers explicit choices. The two buttons beside the machine filter expand
+space and are slightly indented. Spaces start collapsed, and Ranchr remembers
+which ones you expand. The two buttons beside the machine filter expand
 or collapse agents in all shown spaces without changing the active pane.
 Use the toolbar pin to show only pinned agents. It hides unpinned cards,
 not spaces or their **Needs you** and new **Review** counts. The Board is not
