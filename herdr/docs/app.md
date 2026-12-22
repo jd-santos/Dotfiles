@@ -81,35 +81,16 @@ remain ordinary Stow-managed files; runtime state does not go through the merger
 
 ## Ranchr layout
 
-Ranchr was previously called Card File. After updating, restow the `herdr` and
-`bin` packages with `stow --no-folding -R herdr bin`, then select `ranchr`
-with `ctrl-shift-l` or `herdr-app do layout.switch '{"name":"ranchr"}'`.
-If you have `cardfile.local.json`, rename it to `ranchr.local.json` and update
-its helper commands to `ranchr-todo` or `ranchr-jira`. Update custom source
-scripts that read `CARDFILE_*` variables to use `RANCHR_*`. In personal
-layouts, change `"mod": "cardfile"` and `"theme": "cardfile"` to use `ranchr`.
-Existing Parked and Done assignments keep working.
+See the [Ranchr quick start](../.config/herdr-app/mods/ranchr/README.md) to open the layout and use the sidebar, Board, and Todo panel. For customization, see the [configuration and source API](ranchr-reference.md).
 
-`layouts/ranchr.json` is the shipped main layout redone as index cards. The
-sidebar lists spaces with expandable agent cards. Use a space's chevron or the
-Expand all and Collapse all buttons to show or hide cards without switching
-spaces or panes. Spaces start collapsed unless you previously expanded them.
-Click a space name or agent card to navigate. The side panel to the right of
-the terminals has Files, Changes and Todo as tabs. Switch to it with
-`ctrl-shift-l`. **Board** in the tab bar swaps the terminals for a board of
-agents in lanes by your call on each: Needs you and Review fill themselves,
-Parked and Done are yours, and running agents sit in a narrow strip. The
-`ranchr` mod draws the sidebar, the panel tabs, Todo and the board, and
-`themes/ranchr.json` gives it warm
-grays with a blush accent. Todo cards come from small programs listed in
-`ranchr.json`; the shared list runs
-`~/bin/ranchr-todo` (from the `bin` package), which reads the shown repo's
-`todo/TODO.md`. See the [mod's README](../.config/herdr-app/mods/ranchr/README.md)
-for the card and board source contracts. Todo titles wrap; **Details** shows the
-full inline checklist and notes, with **Open work item** links for parent and
-child work records. **Work item** opens the parent record directly. `~/bin/ranchr-jira` puts a Jira
-Cloud project on the board; its settings go in the untracked
-`ranchr.local.json`.
+### Upgrade from Card File
+
+- Restow both packages with `stow --no-folding -R herdr bin`, then select `ranchr`.
+- Rename `cardfile.local.json` to `ranchr.local.json` and update its helper commands to `ranchr-todo` or `ranchr-jira`.
+- In custom source scripts, change `CARDFILE_*` to `RANCHR_*`.
+- In personal layouts, change `"mod": "cardfile"` and `"theme": "cardfile"` to use `ranchr`.
+
+Existing Parked and Done assignments keep working.
 
 ## Markdown reader
 
