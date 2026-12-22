@@ -1,18 +1,24 @@
 # Ranchr
 
-Herdr App's sidebar and side panel, redone as index cards. The sidebar lists
-spaces and nests agent cards under each space. The side panel to the right holds
-**Files**, **Changes** and **Todo** as tabs. Todo shows cards from card
-sources (plugins). **Board** shows your agents in lanes, in place of the
-terminals.
+Ranchr is a Herdr App layout for keeping track of coding agents across spaces
+on local and remote machines. See which agents need an answer and which have
+finished a turn, then jump straight to their terminals.
+
+The [Board](#board) separates what the agent reports from what you decide.
+**Needs you** and **Review** fill automatically. **Parked** means you've set the
+work aside, and **Done** means you've accepted it. An agent finishing a turn
+isn't the same as the work being done.
+
+Keep **Files**, **Changes**, or **Todo** beside the terminal while you work.
+Todo can pull from the repository's `todo/TODO.md` or other [card sources](#card-sources).
+The Board can also show [issues from an external tracker](#board-sources).
 
 ![Ranchr demo with agent cards nested under local and remote spaces, a terminal, and the Todo panel.](../../../../docs/assets/ranchr-demo.png)
 
-The `ranchr` layout uses it, with the `ranchr` theme. Switch with
-`ctrl-shift-l` or `herdr-app do layout.switch '{"name":"ranchr"}'`. Open the
-panel from **Files**, **Changes** or **Todo** in the tab bar. A divider separates
-the scrolling tabs from those actions and **Board**. Hover over an icon to see
-its label.
+[Install the Herdr package](../../../../docs/app.md#install), then switch to
+`ranchr` with `ctrl-shift-l` or `herdr-app do layout.switch '{"name":"ranchr"}'`.
+Expand a space in the sidebar to see its agents, or choose **Board** in the tab
+bar to switch from terminals to lanes. Hover over a toolbar icon to see its label.
 
 `ranchr-tabs` adapts the [Herdr App v0.1.20 tab bar](https://github.com/herdrdev/herdr-app/blob/v0.1.20/defaults/mods/tabs/main.js).
 It affects only layouts that use it. See the [Apache-2.0 license](../../../../docs/licenses/herdr-app-LICENSE).
