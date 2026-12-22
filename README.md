@@ -29,7 +29,7 @@ The **Ranchr** Herdr mod connects that workspace to the work:
 
 ![Ranchr demo with agents nested under local and remote spaces, a terminal, and the Todo panel.](herdr/docs/assets/ranchr-demo.png)
 
-[Ranchr setup and source contracts](herdr/.config/herdr-app/mods/ranchr/README.md).
+[Ranchr quick start](herdr/.config/herdr-app/mods/ranchr/README.md).
 
 ### Editing and finding things
 

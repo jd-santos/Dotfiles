@@ -63,25 +63,46 @@ test("Antigravity cards prefer antigravity.title, ignore stale Pi titles, and sh
   }
 });
 
-test("the full title gets the entire header and the footer holds identity and controls", () => {
+test("Board cards keep the space and controls visible while activity is hover-only", () => {
   const mod = new Ranchr();
   mod.width = 320;
   mod.laneFor = () => ({ id: "running", auto: ["working"], tone: "working" });
   mod.card = (_theme, options) => options;
-  const term = { ...label("Wire summary titles"), turn: 7 };
-  const card = mod.agentCard({}, a, new Map([[a.address, term]]), new Map([[a.address, 2]]));
+  const term = { ...label("Wire summary titles"), turn: 7, report: { msg: "Checking the layout" } };
+  const card = mod.agentCard({}, { ...a, tab_name: "3" }, new Map([[a.address, term]]), new Map([[a.address, 2]]));
   assert.equal(card.head.length, 1);
-  assert.equal(card.head[0].children[0], "Wire summary titles");
+  const [title] = card.head;
+  assert.equal(title.children[0], "Wire summary titles");
+  assert.deepEqual(title.props.text_size, [12]);
+  assert.deepEqual(title.props.font_weight, [400]);
+  const details = "Wire summary titles\nChecking the layout\nExample\n2 helpers";
+  assert.deepEqual(title.props.tooltip, [details]);
+  assert.deepEqual(title.props.accessibility_label, [details]);
+  assert.equal(card.lines.length, 0);
   assert.equal(card.foot[0].children[0].path, "icons/pi.svg");
-  assert.equal(card.foot[0].children[0].props.size[0], 14);
   assert.match(card.foot[1].children[0].path, /spinner\.svg$/);
-  assert.equal(card.foot[3].children[0], "Example · Main · 2 helpers · turn 7");
+  assert.equal(card.foot[3].children[0], "Example");
+});
+
+test("sidebar cards give the title its own row and the pin does not open the agent", () => {
+  const mod = new Ranchr();
+  mod.laneFor = () => ({ id: "running", auto: ["working"] });
+  mod.card = (_theme, options) => options;
+  const term = { ...label("Wire summary titles"), turn: 7, report: { msg: "Checking the layout" } };
   const nested = mod.agentCard({}, { ...a, pinned: true }, new Map([[a.address, term]]), new Map(), { nested: true });
-  assert.equal(nested.foot[3].children[0], "Main · turn 7");
-  assert.deepEqual(nested.foot[2].props.selected, [true]);
-  assert.deepEqual(nested.foot[2].props.accessibility_label, ["Unpin agent"]);
+  assert.equal(nested.compact, true);
+  assert.equal(nested.lines.length, 0);
+  assert.equal(nested.head.length, 1);
+  assert.equal(nested.foot.length, 3);
+  const [title] = nested.head;
+  const [logo, mark, pin] = nested.foot;
+  assert.equal(logo.children[0].path, "icons/pi.svg");
+  assert.deepEqual(title.props.tooltip, ["Wire summary titles\nChecking the layout"]);
+  assert.match(mark.children[0].path, /spinner\.svg$/);
+  assert.deepEqual(pin.props.selected, [true]);
+  assert.deepEqual(pin.props.accessibility_label, ["Unpin agent"]);
   let stopped = false;
-  nested.foot[2].props.on_click[0]({}, { stop_propagation: () => { stopped = true; } });
+  pin.props.on_click[0]({}, { stop_propagation: () => { stopped = true; } });
   assert.ok(stopped);
   assert.deepEqual(commands.splice(0), [["terminal.pin", { terminal: a.address, pinned: false }]]);
 });
@@ -103,8 +124,31 @@ test("the card presents the complete title at narrow widths", () => {
   mod.card = (_theme, options) => options;
   const title = "Check whether the long project summary stays readable at the narrowest width";
   const card = mod.agentCard({}, a, new Map([[a.address, label(title)]]), new Map(), { nested: true });
+  assert.equal(card.head.length, 1);
   assert.equal(card.head[0].children[0], title);
   assert.equal(card.head[0].props.max_h, undefined);
+  assert.equal(card.head[0].props.truncate, undefined);
+});
+
+test("settled cards omit activity and helpers even on hover", () => {
+  const mod = new Ranchr();
+  mod.card = (_theme, options) => options;
+  const term = { ...label("Fix layout"), report: { msg: "Checking the layout" } };
+  const card = mod.agentCard({}, a, new Map([[a.address, term]]), new Map([[a.address, 1]]), {
+    lane: { id: "done", auto: [], icon: "done" },
+  });
+  assert.deepEqual(card.head[0].props.tooltip, ["Fix layout\nExample"]);
+});
+
+test("the Running strip shows the same hover details and skips duplicate or invalid reports", () => {
+  const mod = new Ranchr();
+  const lane = { id: "running", auto: ["working"] };
+  const row = (msg) => mod.agentRow({}, a, { ...label("Fix layout"), report: { msg } }, 1, lane, () => {});
+  assert.equal(row("Checking the layout").children[0].children[0], "Fix layout");
+  assert.deepEqual(row("Checking the layout").children[0].props.tooltip, ["Fix layout\nChecking the layout\nExample\n1 helper"]);
+  for (const msg of [" Fix layout ", " ", 42, undefined]) {
+    assert.deepEqual(row(msg).children[0].props.tooltip, ["Fix layout\nExample\n1 helper"]);
+  }
 });
 
 test("all full and compact views use the shared title selector", () => {
