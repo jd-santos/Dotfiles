@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { Api, AssistantMessage, Message, Model, ThinkingLevel } from "@earendil-works/pi-ai";
+import type { Api, AssistantMessage, Message, Model, ThinkingLevel, UserMessage } from "@earendil-works/pi-ai";
 import {
 	buildSessionContext,
 	convertToLlm,
 	sessionEntryToContextMessages,
+	SessionManager,
 	type ExtensionAPI,
 	type ExtensionContext,
 	type ExtensionCommandContext,
@@ -18,7 +19,7 @@ import {
 	BtwBudget, BTW_DESCRIPTION, BTW_OUTPUT_LIMIT, BTW_TIMEOUT_MS, BTW_USAGE, SUPPORTED_APIS,
 	completeToolPairs, estimateBtwCost, parseBtwArgs, positiveBudget,
 	prepareBtwPayload, selectBtwMessages, usageReceipt,
-	type Payload,
+	type BtwTurn, type Payload,
 } from "./lib/btw.ts";
 import { BtwOverlay } from "./lib/btw-ui.ts";
 
@@ -32,7 +33,7 @@ interface Snapshot {
 }
 
 interface Operation {
-	controller: AbortController;
+	controller?: AbortController;
 	close?: () => void;
 }
 
@@ -74,7 +75,8 @@ function snapshotMessages(snapshot: Snapshot | undefined, ctx: ExtensionContext)
 	}
 	const messages = buildSessionContext(branch).messages;
 	if (messages[0]?.role !== "system") {
-		throw new Error("No effective prompt/tool snapshot is available. Send one main conversation request after /reload, then retry /btw.");
+		// A fresh session has not persisted prompt or tool declarations yet.
+		messages.unshift({ role: "system", content: ctx.getSystemPrompt(), timestamp: Date.now() });
 	}
 	return structuredClone(messages);
 }
@@ -87,11 +89,13 @@ async function runRequest(
 	pi: ExtensionAPI,
 	ctx: ExtensionContext,
 	plan: RequestPlan,
-	operation: Operation,
+	question: BtwTurn["question"],
+	controller: AbortController,
 	view: BtwOverlay,
 	isCurrent: () => boolean,
-): Promise<void> {
+): Promise<BtwTurn | undefined> {
 	const { model, scope, partial, budget } = plan;
+	const { signal } = controller;
 	const requestId = randomUUID();
 	const subscription = model.api === "openai-codex-responses" || (
 		ctx.modelRegistry.isUsingOAuth(model) &&
@@ -107,7 +111,7 @@ async function runRequest(
 
 	try {
 		const stream = ctx.modelRegistry.streamSimple(model, { messages: plan.messages }, {
-			signal: operation.controller.signal,
+			signal,
 			sessionId: plan.sessionId,
 			transport: "sse",
 			reasoning: plan.reasoning,
@@ -118,7 +122,7 @@ async function runRequest(
 			timeoutMs: BTW_TIMEOUT_MS,
 			onProviderStreamEvent: (event: unknown) => { nativeUsageSeen ||= seesUsage(event); },
 			onPayload: (generated: unknown) => {
-				if (operation.controller.signal.aborted || !isCurrent()) return block("Side question cancelled before dispatch.");
+				if (signal.aborted || !isCurrent()) return block("Side question cancelled before dispatch.");
 				if (!isPayload(generated)) return block("Unsupported request payload. No request sent.");
 				const payload = prepareBtwPayload(generated, plan.baseline, model);
 				const estimate = estimateBtwCost(payload, model, subscription);
@@ -130,7 +134,7 @@ async function runRequest(
 				// Persist the reservation before dispatch so reload/resume cannot reset the budget.
 				pi.appendEntry("btw-request", { requestId, provider: model.provider, model: model.id, scope, subscription, reservedEstimate });
 				dispatched = true;
-				timer = setTimeout(() => operation.controller.abort(), BTW_TIMEOUT_MS);
+				timer = setTimeout(() => controller.abort(), BTW_TIMEOUT_MS);
 				return payload;
 			},
 		});
@@ -138,11 +142,17 @@ async function runRequest(
 			if (event.type === "text_delta") view.setText(assistantText(event.partial));
 		}
 		response = await stream.result();
-		if (response.stopReason === "error" || response.stopReason === "aborted") throw new Error("Side request did not finish.");
+		if (signal.aborted || !isCurrent() || response.stopReason === "error" || response.stopReason === "aborted") throw new Error("Side request did not finish.");
 		const receipt = usageReceipt(response, nativeUsageSeen, subscription);
-		const text = assistantText(response) || "No text answer returned.";
-		const warning = response.stopReason === "toolUse" ? "\n\nTool use was requested but NOT executed." : response.stopReason === "length" ? "\n\nAnswer reached the output limit." : "";
-		view.finish(`${text}${warning}`, receipt);
+		const text = assistantText(response);
+		const warning = response.stopReason === "toolUse" ? "Tool use was requested but not executed." : response.stopReason === "length" ? "Answer reached the output limit." : undefined;
+		if (!text.trim()) {
+			view.finish(warning ?? "No text answer returned.", receipt, true);
+			return;
+		}
+		// Keep only the answer the user saw, not thinking signatures or unexecuted calls.
+		const answer: AssistantMessage = { ...response, content: [{ type: "text", text: warning ? `${text}\n\n[${warning}]` : text }], stopReason: "stop" };
+		return { question, answer, receipt };
 	} catch {
 		// Raw provider errors can contain prompts or headers. Only our own errors are displayed.
 		const receipt = dispatched ? usageReceipt(response, nativeUsageSeen, subscription) : "No inference request was sent.";
@@ -161,24 +171,89 @@ async function runRequest(
 	}
 }
 
+const userMessage = (text: string): BtwTurn["question"] => ({ role: "user", timestamp: Date.now(), content: text });
+
+function threadMessages(plan: RequestPlan, turns: BtwTurn[], question: BtwTurn["question"]): Message[] {
+	const scope = `${plan.scope}${plan.partial ? "; current exchange is still in progress; only finalized messages are included" : ""}`;
+	const prompt = `Side question only. Answer concisely using the supplied context and your existing knowledge. Do not continue earlier tasks, execute tools, or claim to have performed new work. If the context is insufficient, say so. Context scope: ${scope}.\n\n`;
+	const first = turns[0]?.question ?? question;
+	const opening: UserMessage = { ...first, content: [{ type: "text", text: prompt + first.content }] };
+	if (!turns.length) return [...plan.messages, opening];
+	return [...plan.messages, opening, turns[0].answer, ...turns.slice(1).flatMap(({ question: earlier, answer }) => [earlier, answer]), question];
+}
+
+function sessionSaver(ctx: ExtensionContext, parentSession: string, turns: BtwTurn[]): (plan: RequestPlan) => string {
+	const directory = ctx.sessionManager.getSessionDir();
+	const cwd = ctx.cwd;
+	let savedCount = 0;
+	let name = "";
+	return (plan) => {
+		try {
+			if (savedCount !== turns.length) {
+				const session = SessionManager.create(cwd, directory, { parentSession });
+				name = `BTW side chat (${session.getSessionId().slice(-6)})`;
+				session.appendSessionInfo(name);
+				session.appendModelChange(plan.model.provider, plan.model.id);
+				session.appendThinkingLevelChange(plan.reasoning ?? "off");
+				// The resumed session rebuilds its system prompt and tool loadout.
+				for (const message of plan.messages) if (message.role !== "system") session.appendMessage(message);
+				for (const { question, answer } of turns) {
+					session.appendMessage(question);
+					session.appendMessage(answer);
+				}
+				savedCount = turns.length;
+			}
+			return `Saved locally as ${name}. Open it with /resume.`;
+		} catch { return "Could not save the Pi session. The side chat is still open."; }
+	};
+}
+
 async function openOverlay(
-	pi: ExtensionAPI, ctx: ExtensionContext, plan: RequestPlan,
-	operation: Operation, isCurrent: () => boolean,
+	pi: ExtensionAPI, ctx: ExtensionCommandContext, initial: string,
+	makePlan: () => RequestPlan, operation: Operation, isCurrent: () => boolean,
 ): Promise<void> {
+	const turns: BtwTurn[] = [];
+	const parentFile = ctx.sessionManager.getSessionFile();
+	const saver = parentFile ? sessionSaver(ctx, parentFile, turns) : undefined;
+	let plan: RequestPlan | undefined;
 	let work: Promise<void> | undefined;
+	const save = saver ? () => plan && isCurrent() ? saver(plan) : "Side chat is no longer active." : undefined;
 	try {
 		await ctx.ui.custom<void>((tui: TUI, theme: Theme, _keys: unknown, done: () => void) => {
-			const view = new BtwOverlay(tui, theme, operation.controller, done);
-			operation.close = () => view.close();
-			work = runRequest(pi, ctx, plan, operation, view, isCurrent).catch(() => {
-				view.finish("The side request ended, but its usage record could not be saved.", "Usage unknown; the request may have been charged.", true);
+			const submit = (text: string) => {
+				if (operation.controller || !isCurrent()) return;
+				view.start(text);
+				let request: RequestPlan;
+				const question = userMessage(text);
+				try {
+					plan ??= makePlan();
+					request = { ...plan, messages: threadMessages(plan, turns, question) };
+				} catch (error) {
+					view.finish(error instanceof Error ? error.message : BTW_USAGE, "No inference request was sent.", true);
+					return;
+				}
+				const controller = operation.controller = new AbortController();
+				work = runRequest(pi, ctx, request, question, controller, view, isCurrent)
+					.then((turn) => {
+						if (!turn || controller.signal.aborted || !isCurrent()) return;
+						turns.push(turn);
+						view.finish(assistantText(turn.answer), turn.receipt);
+					})
+					.catch(() => view.finish("The side request ended, but its usage record could not be saved.", "Usage unknown; the request may have been charged.", true))
+					.finally(() => { operation.controller = undefined; });
+			};
+			const view = new BtwOverlay(tui, theme, submit, save, () => {
+				operation.controller?.abort();
+				done();
 			});
+			operation.close = () => view.close();
+			if (initial) submit(initial);
 			return view;
 		}, { overlay: true, overlayOptions: { width: 84, anchor: "center", margin: { left: 1, right: 1 } } });
 	} catch {
 		if (isCurrent()) ctx.ui.notify("BTW overlay closed unexpectedly; the side request was cancelled.", "warning");
 	} finally {
-		operation.controller.abort();
+		operation.controller?.abort();
 		await work;
 	}
 }
@@ -194,7 +269,7 @@ export default function btw(pi: ExtensionAPI): void {
 	pi.registerFlag("btw-session-budget", { description: "Maximum reserved BTW API estimates per session, USD (default 5)", type: "string" });
 
 	const resetSnapshot = () => { pending = undefined; snapshot = undefined; };
-	const closeActive = () => { active?.controller.abort(); active?.close?.(); };
+	const closeActive = () => { active?.close?.(); };
 	pi.on("session_start", (_event: unknown, ctx: ExtensionContext) => {
 		closeActive(); sessionSerial++; resetSnapshot(); budget = new BtwBudget();
 		for (const entry of ctx.sessionManager.getEntries()) {
@@ -226,7 +301,7 @@ export default function btw(pi: ExtensionAPI): void {
 		description: BTW_DESCRIPTION,
 		handler: async (args: string, ctx: ExtensionCommandContext) => {
 			if (ctx.mode !== "tui") { ctx.ui.notify("/btw requires the interactive terminal UI.", "error"); return; }
-			if (args.trim() === "--help" || !args.trim()) { ctx.ui.notify(BTW_USAGE, "info"); return; }
+			if (args.trim() === "--help") { ctx.ui.notify(BTW_USAGE, "info"); return; }
 			if (active) { ctx.ui.notify("A BTW overlay is already open. Close it before asking another side question.", "warning"); return; }
 			try {
 				const { question, last } = parseBtwArgs(args);
@@ -234,25 +309,23 @@ export default function btw(pi: ExtensionAPI): void {
 				if (!model || !SUPPORTED_APIS.has(model.api)) throw new Error("/btw currently supports OpenAI Responses, Codex, Chat Completions (including OpenRouter), and Anthropic Messages.");
 				const perRequest = positiveBudget(pi.getFlag("btw-max-cost"), 1);
 				const perSession = positiveBudget(pi.getFlag("btw-session-budget"), 5);
-				const current = snapshot?.provider === model.provider && snapshot?.model === model.id ? structuredClone(snapshot) : undefined;
-				const selected = selectBtwMessages(snapshotMessages(current, ctx), last);
-				const { messages } = completeToolPairs(convertToLlm(selected));
-				const partial = !ctx.isIdle();
-				const scope = last === undefined ? "full current context" : `last ${last} exchange${last === 1 ? "" : "s"}`;
-				messages.push({ role: "user", timestamp: Date.now(), content: [{ type: "text", text:
-					`Side question only. Answer concisely using the supplied context and your existing knowledge. Do not continue earlier tasks, execute tools, or claim to have performed new work. If the context is insufficient, say so. Context scope: ${scope}${partial ? "; current exchange is still in progress; only finalized messages are included" : ""}.\n\n${question}`,
-				}] });
-				const thinking = pi.getThinkingLevel();
-				const plan: RequestPlan = {
-					model, messages, baseline: current?.payload, scope, partial,
-					reasoning: thinking === "off" ? undefined : thinking, sessionId: ctx.sessionManager.getSessionId(),
-					budget, perRequest, perSession,
+				const makePlan = (): RequestPlan => {
+					const current = snapshot?.provider === model.provider && snapshot?.model === model.id ? snapshot : undefined;
+					const selected = selectBtwMessages(snapshotMessages(current, ctx), last);
+					const { messages } = completeToolPairs(convertToLlm(selected));
+					const thinking = pi.getThinkingLevel();
+					return {
+						model, messages, baseline: current?.payload, partial: !ctx.isIdle(),
+						scope: last === undefined ? "full current context" : `last ${last} exchange${last === 1 ? "" : "s"}`,
+						reasoning: thinking === "off" ? undefined : thinking, sessionId: ctx.sessionManager.getSessionId(),
+						budget, perRequest, perSession,
+					};
 				};
-				const operation: Operation = { controller: new AbortController() };
+				const operation: Operation = {};
 				active = operation;
 				const serial = sessionSerial;
 				// No parent prompts, steering, settings changes, or tool execution.
-				void openOverlay(pi, ctx, plan, operation, () => serial === sessionSerial)
+				void openOverlay(pi, ctx, question, makePlan, operation, () => serial === sessionSerial)
 					.finally(() => { if (active === operation) active = undefined; })
 					.catch(() => { /* UI shutdown can invalidate notification methods too. */ });
 			} catch (error) {

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +22,7 @@ const { default: btw } = await jiti.import(file("../btw.ts"));
 const { SessionManager, convertToLlm, initTheme } = await import(join(piDir, "dist/index.js"));
 initTheme("dark", false);
 const { AssistantMessageEventStream } = await import(aiPath);
-const { visibleWidth } = await import(tuiPath);
+const { stripTerminalSequences, visibleWidth } = await import(tuiPath);
 const { parseBtwArgs, selectBtwMessages, completeToolPairs, prepareBtwPayload, prefixMatches, estimateBtwCost, BtwBudget, usageReceipt, positiveBudget } = helpers;
 
 const model = {
@@ -39,10 +41,10 @@ const call = (id) => ({ type: "toolCall", id, name: "read", arguments: {} });
 const result = (id) => ({ role: "toolResult", toolCallId: id, toolName: "read", content: [{ type: "text", text: "file body" }], isError: false, timestamp: 3 });
 const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
 
-function harness({ idle = true, hold = false, nativeUsage = true, flags = {}, chosenModel = model, initial = [system(), user("Main task")], failure, oauth = false, subscription = false, rows = 40, beforePayload } = {}) {
+function harness({ idle = true, hold = false, nativeUsage = true, flags = {}, chosenModel = model, initial = [system(), user("Main task")], failure, oauth = false, subscription = false, rows = 40, beforePayload, directory, responses = [] } = {}) {
   const handlers = new Map();
   const commands = new Map();
-  const manager = SessionManager.inMemory();
+  const manager = directory ? SessionManager.create("/fixture", directory) : SessionManager.inMemory();
   for (const message of initial) manager.appendMessage(message);
   const notices = [];
   const dispatched = [];
@@ -80,7 +82,7 @@ function harness({ idle = true, hold = false, nativeUsage = true, flags = {}, ch
             dispatched.push(payload);
             if (hold) await new Promise((resolve) => options.signal.addEventListener("abort", resolve, { once: true }));
             if (failure) throw new Error("Provider error containing PRIVATE REQUEST TEXT");
-            const message = assistant(undefined, options.signal.aborted ? "aborted" : "stop");
+            const message = responses[dispatched.length - 1] ?? assistant(undefined, options.signal.aborted ? "aborted" : "stop");
             if (nativeUsage) options.onProviderStreamEvent(typeof nativeUsage === "object" ? nativeUsage : { type: "response.completed", response: { usage: { input_tokens: 100, output_tokens: 5, input_tokens_details: { cached_tokens: 90 } } } });
             stream.push({ type: "done", reason: message.stopReason, message });
           } catch {
@@ -95,7 +97,11 @@ function harness({ idle = true, hold = false, nativeUsage = true, flags = {}, ch
       custom: (factory, options) => {
         assert.equal(options.overlay, true);
         return new Promise((resolve) => {
-          view = factory({ terminal: { rows }, requestRender() {} }, { fg: (_color, text) => text }, {}, resolve);
+          view = factory({ terminal: { rows }, requestRender() {} }, {
+            fg: (_color, text) => text,
+            getBgAnsi: () => "\x1b[44m",
+            bg: (_color, text) => `\x1b[44m${text}\x1b[49m`,
+          }, {}, resolve);
         });
       },
     },
@@ -106,7 +112,7 @@ function harness({ idle = true, hold = false, nativeUsage = true, flags = {}, ch
     handlers.get("context_with_system")({ messages: structuredClone(messages) }, ctx);
     handlers.get("before_provider_request")({ payload: generatedPayload({ messages: convertToLlm(messages) }) }, ctx);
   }
-  capture();
+  if (initial.length) capture();
   return {
     pi, ctx, manager, handlers, notices, dispatched, capture,
     get view() { return view; }, get options() { return lastOptions; }, get context() { return lastContext; },
@@ -121,7 +127,9 @@ test("parses full history, bare --last, explicit N, and -1 alias", () => {
   for (const args of ["--last What changed?", "--last 1 What changed?", "--last -1 What changed?"]) assert.deepEqual(parseBtwArgs(args), { question: "What changed?", last: 1 });
   assert.deepEqual(parseBtwArgs("--last 3 Why?"), { question: "Why?", last: 3 });
   assert.deepEqual(parseBtwArgs("--last -- 42 is what?"), { question: "42 is what?", last: 1 });
-  for (const args of ["", "--last", "--last 0 Why?", "--last -2 Why?", "--last 9007199254740992 Why?", "--compact Why?", "--wat Why?"]) assert.throws(() => parseBtwArgs(args));
+  assert.deepEqual(parseBtwArgs(""), { question: "", last: undefined });
+  assert.deepEqual(parseBtwArgs("--last 3"), { question: "", last: 3 });
+  for (const args of ["--last 0 Why?", "--last -2 Why?", "--last 9007199254740992 Why?", "--compact Why?", "--wat Why?"]) assert.throws(() => parseBtwArgs(args));
 });
 
 test("last N counts real requests, keeps prompt deltas, and excludes older summaries", () => {
@@ -168,7 +176,7 @@ test("preserves cache/routing controls and tools without mutating main payload",
 
 test("provider-specific output caps do not invent a Codex cap", () => {
   assert.equal(prepareBtwPayload({ max_completion_tokens: 9999 }, undefined, { ...model, api: "openai-completions" }).max_completion_tokens, 2048);
-  const anthropic = prepareBtwPayload({ thinking: { type: "enabled", budget_tokens: 8000 } }, undefined, { ...model, api: "anthropic-messages" });
+  const anthropic = prepareBtwPayload({ tools: [{ name: "read" }], thinking: { type: "enabled", budget_tokens: 8000 } }, undefined, { ...model, api: "anthropic-messages" });
   assert.deepEqual(anthropic.tool_choice, { type: "none" });
   assert.equal(anthropic.max_tokens, 2048);
   assert.equal(anthropic.thinking.budget_tokens, 2047);
@@ -212,7 +220,7 @@ test("command sends directly while main is busy without altering main model cont
   assert.equal(h.options.toolChoice, "none");
   assert.equal(h.options.maxRetries, 0);
   assert.notEqual(h.options.signal, h.ctx.signal);
-  assert.match(h.text(), /BTW · Answer/);
+  assert.match(h.text(), /BTW side chat/);
   assert.equal(h.text().match(/90 cached/g)?.length, 1);
   assert.match(h.text(), /Answer/);
   const actualMessages = h.manager.getBranch().filter((entry) => entry.type === "message");
@@ -274,7 +282,7 @@ test("request and session budget gates prevent dispatch, including after reload"
   reload.capture();
   await reload.command("Question?"); await flush();
   assert.equal(reload.dispatched.length, 0);
-  assert.match(reload.text(), /already[\s│]+reserved/);
+  assert.match(stripTerminalSequences(reload.text()), /already[\s│]+reserved/);
   await reload.close();
 });
 
@@ -331,17 +339,69 @@ test("tree navigation invalidates late receipts and does not move the selected l
   assert.equal(h.manager.getEntries().filter((entry) => entry.type === "custom" && entry.customType === "btw-usage").length, 0);
 });
 
-test("bare command shows usage without dispatch; running overlay needs no confirmation", async () => {
-  const h = harness({ hold: true, rows: 16 });
+function type(view, text) {
+  for (const character of text) view.handleInput(character);
+  view.handleInput("\r");
+}
+
+test("bare command opens a composer without dispatch, including on a blank session", async (t) => {
+  const h = harness({ hold: true, rows: 16, initial: [] });
+  t.after(h.close);
   await h.command("");
-  assert.match(h.notices.at(-1).text, /Usage: \/btw/);
+  assert.match(h.text(), /ype your question/);
+  h.view.handleInput("\r");
   assert.equal(h.dispatched.length, 0);
-  await h.command("Why?"); await flush();
+  type(h.view, "Why?"); await flush();
   assert.equal(h.dispatched.length, 1);
+  assert.equal(h.context.messages[0].content, "System instructions");
   assert.match(h.text(), /Answering…/);
   assert.match(h.text(), /Esc cancel/);
-  assert.doesNotMatch(h.text(), /approve|review request/i);
+  type(h.view, "Do not double submit"); await flush();
+  assert.equal(h.dispatched.length, 1);
   await h.close();
+});
+
+test("follow-ups replay completed side turns against the frozen main snapshot", async () => {
+  const h = harness({ responses: [assistant([{ type: "text", text: "First answer" }, call("ignored")], "toolUse")] });
+  await h.command("First question?"); await flush();
+  const firstSignal = h.options.signal;
+  h.manager.appendMessage(user("New main prompt"));
+  type(h.view, "What else?"); await flush();
+  assert.equal(h.dispatched.length, 2);
+  assert.notEqual(h.options.signal, firstSignal);
+  assert.deepEqual(h.dispatched[0].input, h.dispatched[1].input.slice(0, -2));
+  assert.match(JSON.stringify(h.context.messages.slice(-3)), /First question.*First answer.*What else/);
+  assert.match(JSON.stringify(h.context), /Tool use was requested but not executed/);
+  assert.doesNotMatch(JSON.stringify(h.context), /New main prompt|ignored/);
+  assert.equal(h.manager.getEntries().filter((entry) => entry.type === "custom" && entry.customType === "btw-request").length, 2);
+  await h.close();
+});
+
+test("saving writes a parent-linked Pi session with the scoped turns, not the current parent branch", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "btw-test-"));
+  try {
+    const h = harness({ directory, idle: false, initial: [system(), user("Old main"), assistant(), user("Latest main")], responses: [assistant(undefined, "length")] });
+    await h.command("--last 1");
+    type(h.view, "First side?"); await flush();
+    h.manager.appendMessage(user("Later main"));
+    type(h.view, "Second side?"); await flush();
+    const before = h.manager.getEntries();
+    h.view.handleInput("\x13");
+    h.view.handleInput("\x13");
+    assert.match(h.text(), /Open it with \/resume/);
+    const files = readdirSync(directory).filter((name) => name.endsWith(".jsonl"));
+    assert.equal(files.length, 2);
+    const child = SessionManager.open(files.map((name) => join(directory, name)).find((path) => path !== h.manager.getSessionFile()));
+    assert.equal(child.getHeader().parentSession, h.manager.getSessionFile());
+    assert.match(child.getSessionName(), /^BTW side chat/);
+    const context = child.buildSessionContext().messages;
+    assert.deepEqual(context.map((message) => message.role), ["user", "user", "assistant", "user", "assistant"]);
+    assert.match(JSON.stringify(context), /Latest main.*First side.*Answer reached the output limit.*Second side/);
+    assert.doesNotMatch(JSON.stringify(context), /Old main|Later main|Side question only|System instructions/);
+    assert.deepEqual(h.manager.getEntries(), before);
+    assert.equal(h.dispatched.length, 2);
+    await h.close();
+  } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
 test("overlay handles narrow widths, Unicode, scrolling and parent-control keys", async () => {
@@ -349,27 +409,30 @@ test("overlay handles narrow widths, Unicode, scrolling and parent-control keys"
   await h.command("--last ¿Por qué? 日本語"); await flush();
   for (const width of [1, 12, 40, 84]) {
     const lines = h.view.render(width);
-    for (const line of lines) assert.ok(visibleWidth(line) <= width, `${visibleWidth(line)} > ${width}`);
-    if (width >= 40) {
-      assert.ok(lines[0].startsWith("╭"));
-      assert.ok(lines.at(-1).endsWith("╯"));
-      assert.ok(lines.every((line) => visibleWidth(line) === width));
+    for (const line of lines) {
+      assert.equal(visibleWidth(line), width);
+      assert.ok(line.startsWith("\x1b[44m"));
+      assert.doesNotMatch(stripTerminalSequences(line), /[╭╮╰╯│├┤─]/);
     }
   }
   h.view.handleInput("j"); h.view.handleInput("k");
   h.view.invalidate();
   h.view.handleInput("\x03"); await flush();
-  assert.equal(h.options.signal.aborted, true);
+  assert.equal(h.options.signal.aborted, false); // completed work was already detached from the controller
 });
 
 test("tiny terminals keep the scrollable answer within the screen", async () => {
-  for (const rows of [1, 3, 6]) {
+  for (const rows of [1, 2, 3, 6]) {
     const h = harness({ rows });
     await h.command("Why?"); await flush();
     const frame = h.view.render(40);
     assert.ok(frame.length > 0 && frame.length <= rows);
-    h.view.handleInput("\x1b[F");
-    assert.match(h.text(160), /catalog estimate/);
+    if (rows <= 2) assert.ok(frame.some((line) => line.includes("Answer")));
+    else assert.match(h.text(160), /catalog estimate/);
+    if (rows === 1) {
+      h.view.handleInput("X");
+      assert.match(h.text(40), /> .*X/);
+    }
     assert.equal(h.dispatched.length, 1);
     await h.close();
   }
