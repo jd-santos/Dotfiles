@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Resolve 1Password-backed OpenRouter auth and the Parallel Task MCP key
-# before handing off to Pi.
+# Resolve OpenRouter and Parallel API keys before handing off to Pi.
 
 # Do not trace assignments or commands that handle provider keys.
 set +x
@@ -44,8 +43,6 @@ find_real_pi() {
   return 1
 }
 
-real_pi="$(find_real_pi)"
-
 # Herdr panes need an explicit opt-in for 1Password desktop prompts on macOS.
 # Keep an explicit user setting, including false, and pass the flag to Pi's MCP children.
 if [[ "${HERDR_ENV:-}" == 1 && "${OSTYPE:-}" == darwin* && -z "${OP_BIOMETRIC_UNLOCK_ENABLED+x}" ]]; then
@@ -65,23 +62,37 @@ find_timeout() {
   return 1
 }
 
+# Keep the resolver's output pipe inside the deadline, including when a
+# descendant holds it open after the resolver exits.
+bounded_read() {
+  local timer="$1"
+  shift
+  exec </dev/null 2>/dev/null
+  "$timer" --signal=KILL 2s "$BASH" -c 'result=$("$@") && printf "%s" "$result"' _ "$@"
+}
+
 resolve_key() {
-  local name="$1" value resolved timer reason
+  local name="$1" item="$2" value resolved timer reason
   value="${!name-}"
-  if [[ -z "$value" ]]; then
-    reason='not set or empty'
-  elif [[ "$value" != op://* ]]; then
+  if [[ -n "$value" && "$value" != op://* ]]; then
     return 0
+  elif [[ "$OSTYPE" == darwin* && -n "${HOME:-}" && -f "$HOME/.pi/agent/use-login-keychain" ]]; then
+    if ! timer="$(find_timeout)"; then
+      reason='compatible timeout is unavailable; skipping Keychain lookup'
+    elif resolved="$(bounded_read "$timer" /usr/bin/security find-generic-password \
+      -s "$item" -w "$HOME/Library/Keychains/login.keychain-db")" && [[ -n "$resolved" ]]; then
+      export "$name=$resolved"
+      return 0
+    else
+      reason='Keychain lookup failed, timed out, or returned no value'
+    fi
+  elif [[ -z "$value" ]]; then
+    reason='not set or empty'
   elif ! command -v op >/dev/null 2>&1; then
     reason='op is not on PATH'
   elif ! timer="$(find_timeout)"; then
     reason='compatible timeout is unavailable; skipping 1Password lookup'
-  # Keep op's output pipe inside the timed shell. Even if op exits before a
-  # child closes that pipe, the shell still waits and timeout kills the group.
-  elif resolved="$(
-    exec </dev/null 2>/dev/null
-    "$timer" --signal=KILL 2s "$BASH" -c 'result=$(op read "$1") && printf "%s" "$result"' _ "$value"
-  )" && [[ -n "$resolved" ]]; then
+  elif resolved="$(bounded_read "$timer" op read "$value")" && [[ -n "$resolved" ]]; then
     export "$name=$resolved"
     return 0
   else
@@ -91,7 +102,27 @@ resolve_key() {
   printf 'pi wrapper: %s unavailable (%s)\n' "$name" "$reason" >&2
 }
 
-resolve_key OPENROUTER_API_KEY
-resolve_key PARALLEL_API_KEY
+# Pi can call this through a command-backed OpenRouter credential.
+if [[ "${1:-}" == --resolve-openrouter-key ]]; then
+  if [[ -z "${OPENROUTER_API_KEY:-}" && "${PI_OPENROUTER_REFERENCE:-}" == op://* ]]; then
+    export OPENROUTER_API_KEY="$PI_OPENROUTER_REFERENCE"
+  fi
+  resolve_key OPENROUTER_API_KEY pi-openrouter
+  [[ -n "${OPENROUTER_API_KEY:-}" ]] || exit 1
+  printf '%s\n' "$OPENROUTER_API_KEY"
+  exit 0
+fi
+
+real_pi="$(find_real_pi)"
+if [[ "${1:-}" == --defer-openrouter-key ]]; then
+  shift
+  if [[ "${OPENROUTER_API_KEY:-}" == op://* ]]; then
+    export PI_OPENROUTER_REFERENCE="$OPENROUTER_API_KEY"
+    unset OPENROUTER_API_KEY
+  fi
+else
+  resolve_key OPENROUTER_API_KEY pi-openrouter
+fi
+resolve_key PARALLEL_API_KEY pi-parallels
 
 exec "$real_pi" "$@"

@@ -125,8 +125,26 @@ where available and GNU `timeout` (Homebrew `gtimeout`). If a lookup fails, time
 or can't run, the wrapper drops the unresolved reference and warns on stderr
 without showing values. Missing or empty keys also produce a warning. Pi still
 launches with any working keys. The deadline applies only to these wrapper
-lookups, not to later MCP command resolvers; the wrapper does not query macOS
-Keychain itself. `~/bin` must come before Homebrew in `PATH`,
+lookups, not to later MCP command resolvers.
+
+On macOS, opt in to the login Keychain with
+`touch ~/.pi/agent/use-login-keychain` (an empty, machine-local marker). Add
+`pi-openrouter` and `pi-parallels` as password items in the login keychain and
+approve `/usr/bin/security` access to each item. The wrapper identifies them by
+item name; use unique names. Nonempty environment values still take precedence
+unless they are `op://` references. With the marker in place, the wrapper uses
+Keychain instead of 1Password for these two keys. Each read has the same
+two-second deadline. If it fails, the wrapper warns and launches Pi without
+that key rather than trying 1Password. It does not attempt to unlock Keychain.
+
+To try deferred OpenRouter authentication, use `/login openrouter`, choose
+API key, and enter `!"$HOME/bin/pi" --resolve-openrouter-key` as the key.
+Then start a fresh session with `pi --defer-openrouter-key`. The launcher skips
+OpenRouter resolution and Pi calls the resolver when it needs the credential,
+which may be during model selection. Parallel still resolves before launch.
+Without the flag, the launcher still resolves both keys at startup.
+
+`~/bin` must come before Homebrew in `PATH`,
 otherwise direct subprocess launches bypass the wrapper. On macOS inside a
 Herdr pane, the wrapper sets `OP_BIOMETRIC_UNLOCK_ENABLED=true` when it is
 unset. This enables the 1Password desktop prompt for OpenRouter resolution and

@@ -63,6 +63,7 @@ config/.config//gh/
 # Herdr-generated agent integration, recreated by scripts/setup-herdr
 pi/.pi/agent/extensions/herdr-agent-state.ts
 pi/.pi/agent/auth.json
+pi/.pi/agent/use-login-keychain
 pi/.pi/agent/settings.json
 pi/.pi/agent/settings.local.json
 pi/.pi/agent/mcp.json

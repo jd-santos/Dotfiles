@@ -6,6 +6,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Added
 
+- Let Pi load OpenRouter and Parallel keys from the macOS login Keychain without falling back to 1Password. Add an opt-in mode to defer OpenRouter lookup until Pi needs the key.
 - Add an `antigravity` Stow package bringing Pi-inspired UI and guardrails to Antigravity CLI: a 2-row Catppuccin Mocha ANSI `statusline.mjs` footer (path, branch, model, 80%-marked context bar, transcript cache hit %, subagents, cost, and rolling summary), `herdr-summary` (detached rolling title/summary worker publishing `antigravity.title` to Herdr Core for Ranchr and updating `/resume` while respecting `/rename`), `turn-ux` (user-only previous-turn receipts, timestamped rules, and 50%/80% context-planning advisories), `format-on-save`, `safety-gate`, global `AGENTS.md` rules, and `settings.base.json` / `mcp_config.base.json` merged by `merge-settings`.
 - Reconnect to a machine from Ranchr's sidebar. The key button opens a local **SSH login** tab when the machine needs login.
 - Select **View** in Pi's FleetView to open a background subagent's live status and recent transcript in a read-only Herdr App pane.
