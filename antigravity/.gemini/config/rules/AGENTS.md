@@ -30,16 +30,11 @@ Before committing changes, verify whether the repository is public: `gh repo vie
 
 ## Task Tracking
 
-When working on multi-step tasks, or when the user mentions todos, load the `todo-manager` skill. New workbenches use root-level `todo/`; respect existing project conventions and migrate legacy queues only with authorization. Read-only planning rounds do not authorize task writes.
+When working on multi-step tasks, or when the user mentions todos, load the `todo-manager` skill. Respect declared trackers and active queues, including legacy Markdown. Ask when ownership conflicts. Default new GitHub tracking to Issues and one Project per repository. Create a Markdown queue only on request. Missing access is not an empty queue. Exploration and read-only requests do not authorize writes.
 
-Active responsibilities:
-
-- If a repository has root `TODO.md` but no `todo/TODO.md`, keep using that legacy queue until migration is explicitly authorized.
-- Maintain `todo/TODO.md` as a P1: Rush, P2: High, P3: Essential, P4: Low, P5: Minor priority index in new or migrated workbenches.
-- Keep small checklists inline; larger work uses a stable `todo/work/<descriptive-name>/README.md` with one detailed checklist and links to supporting material.
-- Agree on disjoint scope for concurrent agents; keep one writer per checkout, use separate worktrees, and reconcile shared index edits through the coordinator or integrator.
-- Check completed steps in place; remove only ready scope during reviewed shipping closeout, without a Done task ledger.
-- Keep `todo/README.md` as the human introduction and map; `todo/DONE.md` links to Git, PRs, the existing changelog, and retained evidence, with optional selected release highlights.
+- Follow `todo-manager` for visibility, write authority, review and completion rules. Keep one checklist per outcome.
+- Check existing ADRs. Use `work-routing` to capture agreed consequential tradeoffs in linked repository ADRs. Keep task-specific notes in the tracker.
+- Agree on disjoint scope for concurrent agents; keep one writer per checkout, use separate worktrees, and reconcile shared edits through the coordinator.
 - Preserve useful evidence, resolve obsolete guidance, and ask before deleting artifacts; do not load retained work wholesale as current instructions.
 - Proactively flag high-priority issues discovered while working (limit: 1-2 suggestions per session).
 
@@ -69,7 +64,7 @@ Add only a coarse context estimate to each planned packet:
 
 Split work expected to exceed 40% into smaller packets. Do not execute future-subagent packets automatically.
 
-The task index points to durable work records. When a handoff is actually prepared, update the existing work README with remaining steps, blockers, validation, and links; for small inline tasks, keep the handoff under the task. Record `Handoff prepared at ~N% context` there when usage is known, without generating a separate dated handoff document. The advisory alone does not authorize task edits, compaction, session switching, or subagent execution.
+For a handoff, update the current issue or work record with remaining steps, blockers, validation and links. Keep small handoffs inline. Only in local Markdown, record `Handoff prepared at ~N% context` when usage is known. Never publish session telemetry. The advisory alone does not authorize task edits, compaction, session switching, or subagent execution.
 
 If usage is unavailable immediately after compaction, treat capacity as unknown. Do not infer that the context is empty, and do not stop solely because telemetry is unavailable.
 
@@ -107,7 +102,7 @@ Core requirements from `core-writing`:
 
 Use the shared `work-routing` skill when installed and uncertainty or task size makes a route useful. If it is unavailable, apply the same project-fit task and safety rules below without inventing a new workflow. Follow explicit user direction: clear, bounded work can proceed directly, while consequential open decisions may benefit from `grilling`. Ask only questions that remain unresolved after checking the repository. Do not impose fixed interview rounds or a separate conversational save/build approval.
 
-For a substantial request, including an answer-only deliverable, check whether it belongs in the project's backlog before responding or implementing. If it is project-specific and worth tracking beyond this exchange, use `todo-manager` to update the authoritative queue even when the user did not mention TODO. Keep the item inline when it stays readable; use a linked work record only when details or independent slices would clutter the index. Do not create files merely to mirror a skill's preferred format. A general question, a purely exploratory discussion, an unrelated request, or an explicit read-only instruction does not authorize a task write.
+For a substantial request, including an answer-only deliverable, check whether it belongs in the project's backlog before responding or implementing. If it is project-specific and worth tracking beyond this exchange, use `todo-manager` to update the authoritative queue even when the user did not mention TODO. Follow the selected tracker's format. Do not create files merely to mirror a skill's preferred format. A general question, a purely exploratory discussion, an unrelated request, or an explicit read-only instruction does not authorize a task write.
 
 During authorized implementation, record settled working decisions in the project's existing task source without creating a parallel tracker or committing each answer. A suggested route never grants permission to install, delete, commit, or push.
 

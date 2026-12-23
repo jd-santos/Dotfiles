@@ -153,7 +153,7 @@ These are different layers, not interchangeable names for extensions:
 - **Skills** are on-demand workflows. Shared skills come from [jd-santos/Skills](https://github.com/jd-santos/Skills), pinned as the `agents/.agents` submodule and installed at `~/.agents/skills`. Pi-specific skills live in [`.pi/agent/skills/`](.pi/agent/skills/).
 - **Prompt templates** are slash-command entry points. [`/ship`](.pi/agent/prompts/ship.md) loads the shared shipping skill to review, commit, and push or open a PR. Direct pushes to `main` always need confirmation; branch/worktree cleanup needs separate authorization.
 
-Planning uses the shared `work-routing` skill when a route is useful, not a separate planning command. Project-specific work worth keeping goes into the project's existing task queue; exploratory questions don't create tasks. [Planning policy](docs/reference.md#planning-and-task-records) · [Shipping workflow](docs/reference.md#ship-prompt)
+Planning uses the shared `work-routing` skill when a route is useful, not a separate planning command. For new tracking, prefer GitHub Issues and one Project per repository. Keep existing trackers, including Markdown, until migration is authorized. Exploratory questions don't create tasks. [Planning policy](docs/reference.md#planning-and-task-records) · [Shipping workflow](docs/reference.md#ship-prompt)
 
 ## Commands I use
 
