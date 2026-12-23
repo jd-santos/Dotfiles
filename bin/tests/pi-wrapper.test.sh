@@ -14,6 +14,7 @@ cat > "$fixture/real-pi" <<'EOF'
 set -eu
 [[ "${OPENROUTER_API_KEY-unset}" == "$EXPECT_OPENROUTER" ]]
 [[ "${PARALLEL_API_KEY-unset}" == "$EXPECT_PARALLEL" ]]
+[[ "${PI_OPENROUTER_REFERENCE-unset}" == "${EXPECT_REFERENCE-unset}" ]]
 [[ "${OP_BIOMETRIC_UNLOCK_ENABLED-unset}" == "$EXPECT_BIOMETRIC" ]]
 [[ "$#" == 2 && "$1" == 'arg with spaces' && "$2" == '--flag' ]]
 printf 'launched\n'
@@ -48,7 +49,7 @@ run_pi() {
   shift 3
   env -i PATH="$fixture/bin" PI_REAL_BIN="$fixture/real-pi" FIXTURE="$fixture" \
     EXPECT_OPENROUTER="$openrouter" EXPECT_PARALLEL="$parallel" EXPECT_BIOMETRIC="$biometric" \
-    "$@" "$BASH" -x "$script" 'arg with spaces' --flag \
+    "$@" "$BASH" -x "$script" ${wrapper_flag:+"$wrapper_flag"} 'arg with spaces' --flag \
     > "$fixture/stdout" 2> "$fixture/stderr" <<< 'not for op' || status=$?
   if [[ "$status" != 42 || "$(<"$fixture/stdout")" != launched ]]; then
     printf 'fake Pi did not launch with the expected environment or arguments (status %s)\n' "$status" >&2
@@ -99,6 +100,15 @@ ln -s "$timer" "$fixture/bin/timeout"
 
 run_pi dummy-openrouter dummy-parallel unset OPENROUTER_API_KEY=op://openrouter PARALLEL_API_KEY=op://parallel
 no_warning
+wrapper_flag=--defer-openrouter-key
+run_pi unset dummy-parallel unset OPENROUTER_API_KEY=op://openrouter \
+  PARALLEL_API_KEY=op://parallel EXPECT_REFERENCE=op://openrouter
+no_warning
+wrapper_flag=''
+result="$(env -i PATH="$fixture/bin" FIXTURE="$fixture" \
+  PI_OPENROUTER_REFERENCE=op://openrouter PARALLEL_API_KEY=op://stall \
+  "$BASH" "$script" --resolve-openrouter-key)"
+[[ "$result" == dummy-openrouter ]]
 run_pi unset unset unset OPENROUTER_API_KEY=op://failure PARALLEL_API_KEY=op://empty
 warns OPENROUTER_API_KEY '1Password lookup failed'
 warns PARALLEL_API_KEY '1Password lookup failed'
@@ -124,4 +134,43 @@ mv "$fixture/bin/op" "$fixture/op-disabled"
 run_pi unset unset unset OPENROUTER_API_KEY=op://openrouter PARALLEL_API_KEY=op://parallel
 warns OPENROUTER_API_KEY 'op is not on PATH'
 warns PARALLEL_API_KEY 'op is not on PATH'
+if [[ "$OSTYPE" == darwin* ]]; then
+  mkdir -p "$fixture/.pi/agent"
+  touch "$fixture/.pi/agent/use-login-keychain"
+  cat > "$fixture/bin/security" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+[[ "$#" == 5 && "$1" == find-generic-password && "$2" == -s && "$4" == -w ]]
+[[ "$5" == "$HOME/Library/Keychains/login.keychain-db" ]]
+if IFS= read -r ignored; then exit 1; fi
+case "$3" in
+  pi-openrouter) printf 'dummy-chain-openrouter\n' ;;
+  pi-parallels) [[ "${STALL_PARALLEL:-}" != 1 ]] || sleep 30
+    printf 'dummy-chain-parallel\n' ;;
+  *) exit 2 ;;
+esac
+EOF
+  # Substitute the fixture at the timeout boundary, not via PATH lookup.
+  mv "$fixture/bin/timeout" "$fixture/real-timeout"
+  cat > "$fixture/bin/timeout" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+if [[ "${1:-}" == --version ]]; then
+  printf 'test timeout (GNU coreutils)\n'
+  exit 0
+fi
+[[ "$7" == /usr/bin/security ]]
+exec "$FIXTURE/real-timeout" "${@:1:6}" "$FIXTURE/bin/security" "${@:8}"
+EOF
+  chmod 700 "$fixture/bin/security" "$fixture/bin/timeout"
+  run_pi dummy-chain-openrouter dummy-chain-parallel unset HOME="$fixture" \
+    OPENROUTER_API_KEY=op://openrouter
+  no_warning
+  started=$SECONDS
+  run_pi dummy-existing-openrouter unset unset HOME="$fixture" STALL_PARALLEL=1 \
+    OPENROUTER_API_KEY=dummy-existing-openrouter PARALLEL_API_KEY=op://parallel
+  no_provider_warning OPENROUTER_API_KEY
+  warns PARALLEL_API_KEY 'Keychain lookup failed'
+  [[ "$((SECONDS - started))" -lt 8 ]]
+fi
 echo 'Pi wrapper tests passed'
