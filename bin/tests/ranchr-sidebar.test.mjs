@@ -21,17 +21,20 @@ function element() {
   return proxy;
 }
 
-function setup({ spaces = [], machines = [], agents = [], terminals = [], sharedState = new Map(), width = 300, board = false } = {}) {
+function setup({ spaces = [], machines = [], agents = [], terminals = [], panes = [], knownAgents = async () => [], sharedState = new Map(), width = 300, board = false } = {}) {
   const called = [];
   const overlays = [];
+  const closed = [];
   let order;
   let notified = 0;
   const Ranchr = vm.runInNewContext(
     `${source.replace(/^import .*;\n/gm, "").replace("export default class Ranchr", "class Ranchr")}\nRanchr;`,
-    { Error, View: class {}, div: element, h_flex: element, v_flex: element, svg: element,
+    { Error, View: class {}, div: element, h_flex: element, v_flex: element, svg: element, image: element,
       Button: { new: (id) => element().id(id) }, Checkbox: { new: (id) => element().id(id) },
       Popover: { new: (id) => element().id(id) },
       spaces: () => spaces, machines: () => machines, agents: () => agents, terminals: () => terminals,
+      panes: () => panes, knownAgents, checking: () => false, props: () => ({ overlay: "popup" }),
+      closeOverlay: (id) => closed.push(id),
       theme: () => ({}),
       layout: () => ({ children: [{ id: "sidebar", size: { px: width } }, { id: "center", active: board ? "board" : "main" }] }),
       shared: (key) => sharedState.get(key), setShared: (key, value) => sharedState.set(key, value), setAgentOrder: (next) => { order = Array.from(next); },
@@ -59,7 +62,7 @@ function setup({ spaces = [], machines = [], agents = [], terminals = [], shared
     else handlers[button]({ button }, eventContext);
   };
   const key = (node, keystroke) => node.props.on_key_down[0]({ keystroke }, eventContext);
-  return { mod, called, overlays, click, mouse, key, order: () => order, notified: () => notified };
+  return { mod, called, overlays, closed, click, mouse, key, eventContext, order: () => order, notified: () => notified };
 }
 
 function find(node, id) {
@@ -76,6 +79,77 @@ const remote = { id: "remote/s1", name: "Project", machine: "remote" };
 const agent = (space, address, props = {}) => ({ space: space.id, space_name: space.name, address, status: "working", pinned: false, seq: 1, ...props });
 
 const hosts = [{ name: null, layout: "ready" }, { name: "remote", layout: "ready" }];
+
+const launchableRemote = { ...remote, tabs: [{ id: "remote/old" }, { id: "remote/current", active: true }] };
+const launchPanes = [{ pane: "local-pane", tab: "local-tab", focused: true },
+  { pane: "remote/first", tab: "remote/old" }, { pane: "remote/target", tab: "remote/current" }];
+
+function initLauncher(mod, target) {
+  let discovery;
+  mod.initLauncher(target, { focus_handle: () => ({ focus() {} }), spawn: (fn) => { discovery = fn({ notify() {} }); } });
+  return discovery;
+}
+
+test("the row plus appears on hover, is keyboard reachable, and opens for the clicked space", () => {
+  const { mod, click, overlays, called, eventContext } = setup({ spaces: [local, launchableRemote], machines: hosts, panes: launchPanes });
+  const tree = () => mod.renderSidebar({ muted: "#888888" });
+  const add = () => find(tree(), "add-remote/s1");
+  assert.equal(add().props.text_color[0], "#00000000");
+  assert.equal(add().props.tab_stop[0], true);
+  const row = find(tree(), "space-row-remote/s1");
+  row.props.on_hover[0](true, eventContext);
+  assert.equal(add().props.text_color[0], "#888888");
+  assert.equal(click(add()), true);
+  row.props.on_hover[0](false, eventContext);
+  assert.equal(add().props.text_color[0], "#00000000");
+  assert.deepEqual(called, []);
+  assert.deepEqual(overlays[0].props.launcher, { space: remote.id, machine: remote.machine, pane: "remote/target" });
+});
+
+test("the launcher discovers installed agents on the target machine and passes argv to an explicit split", async () => {
+  const requests = [];
+  const argv = ["pi", "--profile", "two words"];
+  const { mod, click, called, closed } = setup({ spaces: [local, launchableRemote], machines: hosts, panes: launchPanes, board: true,
+    knownAgents: async ({ on }) => {
+      requests.push(on);
+      return [{ key: "pi", name: "Pi", installed: true, run: argv }, { key: "other", name: "Other", installed: false }];
+    } });
+  const discovery = initLauncher(mod, { space: remote.id, machine: remote.machine, pane: "remote/target" });
+  const tree = () => mod.renderLauncher({});
+  assert.ok(texts(tree()).includes("Checking for installed agents…"));
+  await discovery;
+  assert.deepEqual(requests, ["remote"]);
+  assert.equal(find(tree(), "launch-agent-other"), undefined);
+  click(find(tree(), "launch-place-down"));
+  assert.deepEqual(called, [], "choosing a placement does not launch anything");
+  click(find(tree(), "launch-agent-pi"));
+  assert.deepEqual(closed, ["popup"]);
+  assert.deepEqual(called, [["layout.select", { stack: "center", child: "main" }],
+    ["pane.split", { pane: "remote/target", direction: "down", argv }]]);
+});
+
+test("a failed agent check leaves a shell tab available and a stale target never falls back", async () => {
+  const spaces = [local, launchableRemote];
+  const panes = launchPanes.slice();
+  const { mod, click, called, eventContext } = setup({ spaces, machines: hosts, panes,
+    knownAgents: async () => { throw new Error("unavailable"); } });
+  await initLauncher(mod, { space: remote.id, machine: remote.machine, pane: "remote/target" });
+  const tree = () => mod.renderLauncher({});
+  assert.ok(texts(tree()).includes("Couldn't check for installed agents."));
+  click(find(tree(), "launch-place-right"));
+  const oldChoice = find(tree(), "launch-shell");
+  panes.pop();
+  oldChoice.props.on_click[0]({}, eventContext);
+  assert.deepEqual(called, []);
+  assert.ok(texts(tree()).some((text) => text.startsWith("That pane is gone.")));
+  click(find(tree(), "launch-place-tab"));
+  click(find(tree(), "launch-shell"));
+  assert.deepEqual(called, [["tab.new", { space: remote.id }]]);
+  const oldTabChoice = find(tree(), "launch-shell");
+  spaces.pop();
+  oldTabChoice.props.on_click[0]({}, eventContext);
+  assert.equal(called.length, 1);
+});
 
 test("new spaces render before focus is synchronized and stale handles are released", () => {
   const spaces = [local];
@@ -276,7 +350,7 @@ test("space rows share a left edge, and only the active space has a resting high
   assert.equal(folded.props.bg, undefined);
   assert.deepEqual(folded.props.mt, [4]);
   assert.deepEqual(active.nodes[0].props.id, ["sp-s1"]);
-  assert.deepEqual(folded.nodes.map((child) => child.props.id[0]), ["sp-remote/s1", "fold-remote/s1"]);
+  assert.deepEqual(folded.nodes.map((child) => child.props.id[0]), ["sp-remote/s1", "add-remote/s1", "fold-remote/s1"]);
   assert.equal(find(node, "space-agents-remote/s1"), undefined);
   click(find(node, "fold-remote/s1"));
   node = mod.renderSidebar(theme);

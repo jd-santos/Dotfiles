@@ -6,7 +6,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, TextView, TextareaState, Textarea, InputState, Input, Button, Checkbox, Popover } from "gpui-base";
-import { agents, terminals, spaces, machines, hc as coreHc, focused, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, exec, readTextFile, appHome, home, checking, layout } from "herdr";
+import { agents, terminals, spaces, panes, machines, knownAgents, hc as coreHc, focused, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, exec, readTextFile, appHome, home, checking, layout } from "herdr";
 
 // ── Card sources: programs that print cards as JSON (README.md has the contract) ──
 
@@ -332,7 +332,7 @@ export default class Ranchr extends View {
   /** @param {import("gpui-shell").Props | undefined} _p @param {import("gpui-kit").AsyncContext} cx */
   init(_p, cx) {
     const p = props() ?? {};
-    this.role = p.view ? "view" : p.ticket ? "ticket" : p.call ? "call"
+    this.role = p.view ? "view" : p.ticket ? "ticket" : p.call ? "call" : p.launcher ? "launcher"
       : ["todo", "panel-tabs", "tab-button", "board"].includes(p.column) ? p.column : "sidebar";
     this.width = 300;
     this.folded = new Set();
@@ -345,6 +345,8 @@ export default class Ranchr extends View {
       this.dragSpace = null;
       /** @type {string | null} */
       this.dropSpace = null;
+      /** @type {string | null} */
+      this.hoveredSpace = null;
       /** @type {Map<string, import("gpui-kit").FocusHandle>} */
       this.spaceFocus = new Map();
       this.syncSpaceFocus(cx);
@@ -355,6 +357,7 @@ export default class Ranchr extends View {
       }
     }
     if (this.role === "view") return this.initView(p.view, cx);
+    if (this.role === "launcher") return this.initLauncher(p.launcher, cx);
     if (this.role === "sidebar" || this.role === "call") {
       this.call = p.call ?? null; // the popup: { address, lane }
       this.error = null;
@@ -1419,9 +1422,9 @@ export default class Ranchr extends View {
 
   // ── Sidebar ────────────────────────────────────────────────────────────────
 
-  sidebarButton(t, id, label, icon, action, { disabled = false, selected = false, style = "" } = {}) {
+  sidebarButton(t, id, label, icon, action, { disabled = false, selected = false, style = "", quiet = false } = {}) {
     const fold = style === "fold";
-    const color = style === "login" ? t.blocked : selected || fold ? t.accent : t.muted;
+    const color = quiet ? "#00000000" : style === "login" ? t.blocked : selected || fold ? t.accent : t.muted;
     return Button.new(id).size(24).flex_none().rounded(5).flex().items_center().justify_center()
       .text_color(disabled ? t.dim : color).disabled(disabled).selected(selected)
       .when(selected, (el) => el.bg(t.selected))
@@ -1529,7 +1532,98 @@ export default class Ranchr extends View {
     run("pane.focus", { pane: a.pane });
   }
 
-  sidebarSpace(t, s, list, { group, matching, open, toggle, byAddress, kids, focus }) {
+  /** @param {import("herdr").SpaceInfo} space */
+  openSpaceLauncher(space) {
+    const tab = space.tabs.find((tab) => tab.active)?.id;
+    const targets = tab ? panes().filter((pane) => pane.tab === tab) : [];
+    const pane = (targets.find((pane) => pane.focused || pane.zoomed) ?? targets[0])?.pane;
+    openOverlay({ mod: "ranchr", kind: "popup", width: 274, height: 286,
+      props: { launcher: { space: space.id, machine: space.machine, pane } } });
+  }
+
+  /** @param {{ space: string, machine: string | null, pane?: string }} target @param {import("gpui-kit").AsyncContext} cx */
+  initLauncher(target, cx) {
+    this.launchTarget = target;
+    this.launchPlace = "tab";
+    this.launchError = null;
+    /** @type {Awaited<ReturnType<typeof knownAgents>> | null} */
+    this.launchAgents = null;
+    this.launchDiscoveryFailed = false;
+    this.launchFocus = cx.focus_handle();
+    if (checking()) return;
+    this.launchFocus.focus();
+    cx.spawn(async (cx) => {
+      try { this.launchAgents = (await knownAgents({ on: target.machine })).filter((agent) => agent.installed); }
+      catch { this.launchDiscoveryFailed = true; }
+      cx.notify();
+    });
+  }
+
+  launcherDestination() {
+    const target = this.launchTarget;
+    const space = spaces().find((space) => space.id === target.space && space.machine === target.machine);
+    const ready = Boolean(space && machines().some(({ name, layout }) => name === target.machine && layout === "ready"));
+    const tabs = new Set(space?.tabs.map((tab) => tab.id));
+    const canSplit = ready && Boolean(target.pane && panes().some((pane) => pane.pane === target.pane && tabs.has(pane.tab)));
+    return { space, ready, canSplit };
+  }
+
+  /** @param {string[] | undefined} argv @param {import("gpui-kit").Context} cx */
+  launchInSpace(argv, cx) {
+    const { ready, canSplit } = this.launcherDestination();
+    const place = this.launchPlace;
+    if (!ready || (place !== "tab" && !canSplit)) {
+      this.launchError = ready ? "That pane is gone. Choose New tab or reopen the menu." : "That space is no longer available.";
+      cx.notify();
+      return;
+    }
+    closeOverlay(props().overlay);
+    if (boardShown()) showBoard(false);
+    const command = argv ? { argv } : {};
+    if (place === "tab") run("tab.new", { space: this.launchTarget.space, ...command });
+    else run("pane.split", { pane: this.launchTarget.pane, direction: place, ...command });
+  }
+
+  renderLauncher(t) {
+    const { space, ready, canSplit } = this.launcherDestination();
+    const placement = (id, label, disabled = false) => {
+      const selected = this.launchPlace === id;
+      return Button.new(`launch-place-${id}`).h(28).px(6).rounded(5).flex().flex_1().items_center().justify_center()
+        .disabled(disabled).selected(selected).tab_stop(!disabled)
+        .text_color(disabled ? t.dim : t.foreground).when(selected, (el) => el.bg(t.selected))
+        .when(!disabled, (el) => el.hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.accent)))
+        .border(1).border_color(selected ? t.input : t.border).accessibility_label(label).child(label)
+        .on_click((_e, cx) => { this.launchPlace = id; this.launchError = null; cx.notify(); });
+    };
+    const available = ready && (this.launchPlace === "tab" || canSplit);
+    const choice = (id, label, glyph, argv) => Button.new(`launch-${id}`).h(28).px(6).gap(7).flex_none().rounded(5)
+      .flex().items_center().disabled(!available).tab_stop(available).text_color(available ? t.foreground : t.dim)
+      .when(available, (el) => el.hover((s) => s.bg(t.hover)).focus((s) => s.bg(t.selected)))
+      .accessibility_label(label).when(Boolean(glyph), (el) => el.child(glyph))
+      .child(div().min_w(0).truncate().child(label))
+      .on_click((_e, cx) => this.launchInSpace(argv, cx));
+    const discovery = this.launchDiscoveryFailed ? "Couldn't check for installed agents."
+      : this.launchAgents === null ? "Checking for installed agents…"
+      : this.launchAgents.length === 0 ? "No agents installed on this machine." : null;
+    const unavailable = this.launchError ?? (!ready ? "That space is no longer available."
+      : !available ? "That pane is gone. Choose New tab or reopen the menu." : null);
+    return v_flex().id("space-launcher").track_focus(this.launchFocus)
+      .size_full().min_h(0).p(8).gap(6).bg(t.popover).text_size(12)
+      .child(div().px(3).flex_none().truncate().text_color(t.foreground).font_medium()
+        .child(space ? `Add to ${space.name}` : "Add to space"))
+      .child(h_flex().flex_none().gap(3)
+        .child(placement("tab", "New tab", !ready))
+        .child(placement("right", "Split right", !canSplit))
+        .child(placement("down", "Split down", !canSplit)))
+      .when(Boolean(unavailable), (el) => el.child(this.note(t, unavailable, t.blocked)))
+      .child(choice("shell", "Terminal", svg("icons/shell.svg").size(14).flex_none(), undefined))
+      .child(div().px(3).flex_none().text_size(11).text_color(t.muted).child("Start an agent"))
+      .child(v_flex().id("launch-agents").flex_1().min_h(0).overflow_y_scrollbar()
+        .children((this.launchAgents ?? []).map((agent) => choice(`agent-${agent.key}`, agent.name, icon(agent, 14, t.muted), agent.run)))
+        .when(Boolean(discovery), (el) => el.child(this.note(t, discovery))));
+  }
+
+  sidebarSpace(t, s, list, { group, matching, open, toggle, byAddress, kids, focus, ready }) {
     const to = list.indexOf(s);
     const from = list.findIndex((space) => space.id === this.dragSpace);
     const dropHere = from >= 0 && list[from].machine === s.machine && this.dropSpace === s.id && from !== to;
@@ -1590,7 +1684,15 @@ export default class Ranchr extends View {
       h_flex().id(`space-row-${s.id}`).flex_none().mt(4).items_center().rounded(6)
         .when(s.active, (el) => el.bg(t.selected))
         .when(!s.active, (el) => el.hover((h) => h.bg(t.hover)))
+        .on_hover((hovered, cx) => {
+          if (hovered) this.hoveredSpace = s.id;
+          else if (this.hoveredSpace === s.id) this.hoveredSpace = null;
+          else return;
+          if (ready) cx.notify();
+        })
         .child(title)
+        .when(ready, (el) => el.child(this.sidebarButton(t, `add-${s.id}`, `Add to ${s.name} on ${s.machine ?? "this machine"}`,
+          `${ICONS}/plus.svg`, () => this.openSpaceLauncher(s), { quiet: this.hoveredSpace !== s.id })))
         .when(matching.length > 0, (el) => el.child(this.sidebarButton(t, `fold-${s.id}`, `${open ? "Collapse" : "Expand"} agents in ${s.name}`,
           `${ICONS}/chevron-${open ? "down" : "right"}.svg`, toggle))),
       ...(open ? [v_flex().id(`space-agents-${s.id}`).flex_none()
@@ -1689,7 +1791,8 @@ export default class Ranchr extends View {
         const matches = matching.get(s.id) ?? [];
         const open = Boolean(matches.length && isOpen(s));
         const focus = this.spaceFocus.get(s.id);
-        return this.sidebarSpace(t, s, list, { group, matching: matches, open, byAddress, kids, focus, toggle: () => changeFolds([s], !open) });
+        return this.sidebarSpace(t, s, list, { group, matching: matches, open, byAddress, kids, focus,
+          ready: host.layout === "ready", toggle: () => changeFolds([s], !open) });
       });
       return this.sidebarMachine(t, host, machineSpaces, single, bodyRows, index > 0);
     });
@@ -1757,6 +1860,7 @@ export default class Ranchr extends View {
     if (this.role === "board") return this.renderBoard(t);
     if (this.role === "ticket") return this.renderTicket(t);
     if (this.role === "call") return this.renderCall(t);
+    if (this.role === "launcher") return this.renderLauncher(t);
     try {
       return this.renderSidebar(t);
     } catch (error) {

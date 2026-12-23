@@ -183,7 +183,8 @@ The drawer can refresh the card, open its `url`, or open it in its own tab. A ca
 
 - Spaces start collapsed and remember their expansion state. The bulk fold buttons apply to shown machines without switching panes.
 - Drag spaces to reorder them on the same machine. Right-click a space or press `Shift+F10` to rename it.
-- **+** starts a space on a ready machine. Manage connections in **Settings → Machines**. The machine picker shows all machines by default and groups spaces under machine headings when more than one machine is selected.
+- The machine **+** starts a new space. Manage connections in **Settings → Machines**. The machine picker shows all machines by default and groups spaces under machine headings when more than one machine is selected.
+- Hover over a space row or Tab to its **Add to space** button to reveal the row **+**. Choose **New tab**, **Split right**, or **Split down**, then choose **Terminal** or an installed agent. A split targets a pane in the tab selected in that space when the menu opened. The agent list and launch commands come from Herdr's program settings for the target machine.
 - Pins sort first in their space or Board lane. Review sorts longest-waiting first after pins. Hover over a title to see reported activity and running helpers; Parked and Done omit those details.
 - `agent.next` and `agent.prev` follow visible cards, then cards in collapsed spaces, then filtered-out cards.
 - Open a card, switch tabs or panes in the current space, or press the Board's **×** to return to terminals. Switching spaces keeps the Board open.
