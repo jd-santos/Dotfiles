@@ -65,6 +65,11 @@
 
 - [ ] [Unify the Ranchr sidebar](work/ranchr-sidebar/README.md) [context: small]
 
+- [ ] Launch a terminal or agent from a Ranchr space row [context: small]
+  - [x] Add a hover and keyboard-accessible `+` with new tab, split right, and split down placement.
+  - [x] Use Herdr's installed agent list and launch commands for the row's machine.
+  - [ ] Verify live hover, keyboard activation, and launches in a non-active space.
+
 - [ ] Improve Ranchr Todo readability and details [context: medium]
   - [x] Wrap titles and expose full inline checklists, notes and parent/child work-record links
   - [x] Correct local Herdr skill detection and add tracked App/Core guidance to root AGENTS.md
