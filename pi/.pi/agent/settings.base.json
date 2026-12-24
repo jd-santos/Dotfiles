@@ -11,12 +11,15 @@
     "openai-codex/gpt-6.1-terra",
     "openai-codex/gpt-6-luna",
     "openrouter/z-ai/glm-5.3-flash",
-    "openrouter/qwen/qwen3.8-27b",
-    "openrouter/deepseek/deepseek-v4.1-flash",
-    "openrouter/moonshotai/kimi-k3"
+    "openrouter/qwen/qwen4-35b-a3b",
+    "openrouter/deepseek/deepseek-v4.1-flash-1214",
+    "openrouter/moonshotai/kimi-k3.1-pro"
   ],
   "modelIdUpdates": {
-    "openai-codex/gpt-6.2-astra": "openai-codex/gpt-6.3-astra"
+    "openai-codex/gpt-6.2-astra": "openai-codex/gpt-6.3-astra",
+    "openrouter/qwen/qwen3.8-27b": "openrouter/qwen/qwen4-35b-a3b",
+    "openrouter/deepseek/deepseek-v4.1-flash": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+    "openrouter/moonshotai/kimi-k3": "openrouter/moonshotai/kimi-k3.1-pro"
   },
   "theme": "catppuccin-mocha",
   "quietStartup": true,
@@ -26,7 +29,7 @@
     "npm:@parallel-web/pi-extension"
   ],
   "subagents": {
-    "defaultModel": "openrouter/deepseek/deepseek-v4.1-flash",
+    "defaultModel": "openrouter/deepseek/deepseek-v4.1-flash-1214",
     "defaultThinking": "low",
     "modelScope": {
       "enforce": true,

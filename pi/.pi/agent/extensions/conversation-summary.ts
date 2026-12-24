@@ -27,7 +27,7 @@ import { SUMMARY_UPDATED_EVENT, parseSummaryResponse } from "./lib/herdr-title.t
 const SUMMARY_ENTRY_TYPE = "conversation-summary";
 const SUMMARY_STATUS_KEY = "conv-summary";
 const PRIMARY_SUMMARY_PROVIDER = "openrouter";
-const PRIMARY_SUMMARY_MODEL_ID = "deepseek/deepseek-v4-flash";
+const PRIMARY_SUMMARY_MODEL_ID = "deepseek/deepseek-v4.1-flash-1214";
 const FALLBACK_SUMMARY_PROVIDER = "openai";
 const FALLBACK_SUMMARY_MODEL_ID = "gpt-6-luna";
 const PRIMARY_SUMMARY_MODEL_LABEL = `${PRIMARY_SUMMARY_PROVIDER}/${PRIMARY_SUMMARY_MODEL_ID}`;

@@ -46,6 +46,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Changed
 
+- Update Pi's OpenRouter shortlist to DeepSeek V4.1 Flash 1214, Qwen4 35B A3B, and Kimi K3.1 Pro. DeepSeek Flash 1214 also handles conversation summaries and subagents without a role-specific model. Run `merge-settings` to update saved shortlists without changing their order or thinking levels. GPT-6.2 Sol remains the startup default.
 - Pi and Antigravity now prefer GitHub Issues and one Project per repository for new tracking. Existing Markdown and external trackers stay in place.
 
 - Replace GPT-6.2 Astra with GPT-6.3 Astra in Pi's Codex model shortlist. The default remains GPT-6.2 Sol.

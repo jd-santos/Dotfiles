@@ -98,21 +98,19 @@ Scoped model cycle:
 - `openai-codex/gpt-6.1-terra`
 - `openai-codex/gpt-6-luna`
 - `openrouter/z-ai/glm-5.3-flash`
-- `openrouter/qwen/qwen3.8-27b`
-- `openrouter/deepseek/deepseek-v4.1-flash`
-- `openrouter/moonshotai/kimi-k3`
+- `openrouter/qwen/qwen4-35b-a3b`
+- `openrouter/deepseek/deepseek-v4.1-flash-1214`
+- `openrouter/moonshotai/kimi-k3.1-pro`
 
-OpenRouter standby routes verified in Pi 0.83.0, intentionally not in the
-`Ctrl+P` cycle:
+OpenRouter standby routes, intentionally not in the `Ctrl+P` cycle:
 
-- GPT pro:
-  - `openrouter/openai/gpt-5.6-sol-pro`
-  - `openrouter/openai/gpt-5.6-terra-pro`
-  - `openrouter/openai/gpt-5.6-luna-pro`
-  - `openrouter/openai/gpt-5.5-pro`
-  - `openrouter/openai/gpt-5.4-pro`
-- GLM: `openrouter/z-ai/glm-5.2`
-- Qwen: `openrouter/qwen/qwen3.7-max`, `openrouter/qwen/qwen3.7-plus`
+- GPT Pro:
+  - `openrouter/openai/gpt-6.2-astra-pro`
+  - `openrouter/openai/gpt-6.2-sol-pro`
+  - `openrouter/openai/gpt-6.1-terra-pro`
+  - `openrouter/openai/gpt-6-luna-pro`
+- GLM: `openrouter/z-ai/glm-5.4`
+- Qwen: `openrouter/qwen/qwen3.8-2.4t-a95b`
 - Gemma 4:
   - `openrouter/google/gemma-4-31b-it`
   - `openrouter/google/gemma-4-26b-a4b-it`
@@ -302,6 +300,8 @@ upgrading `pi-subagents`.
 | Oracle | `openai-codex/gpt-6.2-sol` | High | Difficult decisions and assumption checks |
 | Delegate | `openai-codex/gpt-6.2-sol` | Medium | General delegated work |
 
+The default when no role-specific model applies is
+`openrouter/deepseek/deepseek-v4.1-flash-1214` with low thinking.
 The strict model scope allows the retained
 `openai-codex/gpt-6.1-terra` route, `openai-codex/gpt-6-luna`,
 `openai-codex/gpt-6.2-sol`, and `openrouter/deepseek/deepseek-v4.1-*`.
@@ -686,8 +686,8 @@ Commands:
 Guardrails:
 
 - Runs only when UI is available, so print-mode Pi runs cannot trigger it
-- Calls `openai/gpt-6-luna` directly with Pi's `complete()` helper
-- Falls back to `anthropic/claude-haiku-4-5` when the primary summary model is not configured or its request fails
+- Calls `openrouter/deepseek/deepseek-v4.1-flash-1214` directly with Pi's `complete()` helper
+- Falls back to `openai/gpt-6-luna` when the primary summary model is unavailable or its request fails
 - Prints one warning per session when a configured summary model fails and another fallback model will be tried
 - Does not spawn another `pi` process
 - Does not fall back to the active conversation model
