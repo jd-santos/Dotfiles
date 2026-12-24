@@ -98,21 +98,19 @@ Scoped model cycle:
 - `openai-codex/gpt-6.1-terra`
 - `openai-codex/gpt-6-luna`
 - `openrouter/z-ai/glm-5.3-flash`
-- `openrouter/qwen/qwen3.8-27b`
-- `openrouter/deepseek/deepseek-v4.1-flash`
-- `openrouter/moonshotai/kimi-k3`
+- `openrouter/qwen/qwen4-35b-a3b`
+- `openrouter/deepseek/deepseek-v4.1-flash-1214`
+- `openrouter/moonshotai/kimi-k3.1-pro`
 
-OpenRouter standby routes verified in Pi 0.83.0, intentionally not in the
-`Ctrl+P` cycle:
+OpenRouter standby routes, intentionally not in the `Ctrl+P` cycle:
 
-- GPT pro:
-  - `openrouter/openai/gpt-5.6-sol-pro`
-  - `openrouter/openai/gpt-5.6-terra-pro`
-  - `openrouter/openai/gpt-5.6-luna-pro`
-  - `openrouter/openai/gpt-5.5-pro`
-  - `openrouter/openai/gpt-5.4-pro`
-- GLM: `openrouter/z-ai/glm-5.2`
-- Qwen: `openrouter/qwen/qwen3.7-max`, `openrouter/qwen/qwen3.7-plus`
+- GPT Pro:
+  - `openrouter/openai/gpt-6.2-astra-pro`
+  - `openrouter/openai/gpt-6.2-sol-pro`
+  - `openrouter/openai/gpt-6.1-terra-pro`
+  - `openrouter/openai/gpt-6-luna-pro`
+- GLM: `openrouter/z-ai/glm-5.4`
+- Qwen: `openrouter/qwen/qwen3.8-2.4t-a95b`
 - Gemma 4:
   - `openrouter/google/gemma-4-31b-it`
   - `openrouter/google/gemma-4-26b-a4b-it`
@@ -302,6 +300,8 @@ upgrading `pi-subagents`.
 | Oracle | `openai-codex/gpt-6.2-sol` | High | Difficult decisions and assumption checks |
 | Delegate | `openai-codex/gpt-6.2-sol` | Medium | General delegated work |
 
+The default when no role-specific model applies is
+`openrouter/deepseek/deepseek-v4.1-flash-1214` with low thinking.
 The strict model scope allows the retained
 `openai-codex/gpt-6.1-terra` route, `openai-codex/gpt-6-luna`,
 `openai-codex/gpt-6.2-sol`, and `openrouter/deepseek/deepseek-v4.1-*`.
@@ -690,8 +690,8 @@ Commands:
 Guardrails:
 
 - Runs only when UI is available, so print-mode Pi runs cannot trigger it
-- Calls `openai/gpt-6-luna` directly with Pi's `complete()` helper
-- Falls back to `anthropic/claude-haiku-4-5` when the primary summary model is not configured or its request fails
+- Calls `openrouter/deepseek/deepseek-v4.1-flash-1214` directly with Pi's `complete()` helper
+- Falls back to `openai/gpt-6-luna` when the primary summary model is unavailable or its request fails
 - Prints one warning per session when a configured summary model fails and another fallback model will be tried
 - Does not spawn another `pi` process
 - Does not fall back to the active conversation model
@@ -756,11 +756,10 @@ Future-agent and future-subagent packets use a coarse context estimate:
 
 Work expected to exceed 40% should be split. Packets may represent a focused change, a subsystem or file cluster, exploratory research, or work suitable for a future subagent. The first version prepares packets but does not execute subagents.
 
-The task index links to durable work records. An actual handoff updates the
-existing work README with remaining steps, blockers, validation, and relevant
-links; small inline tasks keep their handoff inline. Record
-`Handoff prepared at ~N% context` there when usage is known, without generating
-another dated handoff file.
+Update the current issue or work record with remaining steps, blockers,
+validation and links. Keep small handoffs inline. Only local Markdown
+handoffs include `Handoff prepared at ~N% context` when usage is known.
+Keep session telemetry off GitHub.
 
 The extension is advisory-only. It does not edit TODO files, compact context, switch sessions, or execute subagents. When usage is temporarily unavailable after compaction, it reports unknown capacity rather than assuming an empty context.
 
@@ -1035,7 +1034,9 @@ Verified with Pi 0.85.1.
 
 The shared `work-routing` skill chooses the shortest useful route for discovery or implementation when a route adds value. Pi has no separate planning prompt. Grilling is explicit opt-in; otherwise the agent clarifies consequential unknowns and owns routine implementation choices. For a substantial request, even an answer-only deliverable, check whether it belongs in the project's backlog. If it is project-specific and worth tracking beyond the exchange, use `todo-manager` to update the project's authoritative queue without waiting for the word TODO. Preserve existing queues until migration is authorized.
 
-In a project using the workbench, `todo/TODO.md` indexes priorities and short tasks. When details or independent slices would clutter that index, use one linked `todo/work/<descriptive-name>/README.md` for status, the behavior contract, acceptance criteria, and the sole detailed checklist. Add supporting detail only for an independently useful reading or evidence purpose, or an explicit request; length alone does not require `plan.md` or `spec.md`. Do not create files simply because a skill expects them.
+For new GitHub tracking, use Issues and one Project per repository. Check visibility before updating issues or existing Project fields. Ask before configuration or import. Missing access doesn't justify a second tracker. GitHub completion requires verified delivery, not just closure. Preserve the local pre-merge convention for Markdown. Keep task notes in the tracker and durable specs and consequential architecture decisions in Git.
+
+In a project using the Markdown workbench, `todo/TODO.md` indexes priorities and short tasks. When details or independent slices would clutter that index, use one linked `todo/work/<descriptive-name>/README.md` for status, the behavior contract, acceptance criteria, and the sole detailed checklist. Add supporting detail only for an independently useful reading or evidence purpose, or an explicit request; length alone does not require `plan.md` or `spec.md`. Do not create files simply because a skill expects them.
 
 Purely exploratory or unrelated questions do not create tasks. `/readonly` enforces a requested read-only session through the permission gate. Tool permissions, safety checks, review, and delivery rules still apply to authorized implementation. Concurrent workers use separate worktrees and primarily edit their own records; the coordinator reconciles shared index changes. Ownership notes are not locks.
 
