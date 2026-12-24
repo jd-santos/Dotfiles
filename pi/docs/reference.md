@@ -752,11 +752,10 @@ Future-agent and future-subagent packets use a coarse context estimate:
 
 Work expected to exceed 40% should be split. Packets may represent a focused change, a subsystem or file cluster, exploratory research, or work suitable for a future subagent. The first version prepares packets but does not execute subagents.
 
-The task index links to durable work records. An actual handoff updates the
-existing work README with remaining steps, blockers, validation, and relevant
-links; small inline tasks keep their handoff inline. Record
-`Handoff prepared at ~N% context` there when usage is known, without generating
-another dated handoff file.
+Update the current issue or work record with remaining steps, blockers,
+validation and links. Keep small handoffs inline. Only local Markdown
+handoffs include `Handoff prepared at ~N% context` when usage is known.
+Keep session telemetry off GitHub.
 
 The extension is advisory-only. It does not edit TODO files, compact context, switch sessions, or execute subagents. When usage is temporarily unavailable after compaction, it reports unknown capacity rather than assuming an empty context.
 
@@ -1031,7 +1030,9 @@ Verified with Pi 0.85.1.
 
 The shared `work-routing` skill chooses the shortest useful route for discovery or implementation when a route adds value. Pi has no separate planning prompt. Grilling is explicit opt-in; otherwise the agent clarifies consequential unknowns and owns routine implementation choices. For a substantial request, even an answer-only deliverable, check whether it belongs in the project's backlog. If it is project-specific and worth tracking beyond the exchange, use `todo-manager` to update the project's authoritative queue without waiting for the word TODO. Preserve existing queues until migration is authorized.
 
-In a project using the workbench, `todo/TODO.md` indexes priorities and short tasks. When details or independent slices would clutter that index, use one linked `todo/work/<descriptive-name>/README.md` for status, the behavior contract, acceptance criteria, and the sole detailed checklist. Add supporting detail only for an independently useful reading or evidence purpose, or an explicit request; length alone does not require `plan.md` or `spec.md`. Do not create files simply because a skill expects them.
+For new GitHub tracking, use Issues and one Project per repository. Check visibility before updating issues or existing Project fields. Ask before configuration or import. Missing access doesn't justify a second tracker. GitHub completion requires verified delivery, not just closure. Preserve the local pre-merge convention for Markdown. Keep task notes in the tracker and durable specs and consequential architecture decisions in Git.
+
+In a project using the Markdown workbench, `todo/TODO.md` indexes priorities and short tasks. When details or independent slices would clutter that index, use one linked `todo/work/<descriptive-name>/README.md` for status, the behavior contract, acceptance criteria, and the sole detailed checklist. Add supporting detail only for an independently useful reading or evidence purpose, or an explicit request; length alone does not require `plan.md` or `spec.md`. Do not create files simply because a skill expects them.
 
 Purely exploratory or unrelated questions do not create tasks. `/readonly` enforces a requested read-only session through the permission gate. Tool permissions, safety checks, review, and delivery rules still apply to authorized implementation. Concurrent workers use separate worktrees and primarily edit their own records; the coordinator reconciles shared index changes. Ownership notes are not locks.
 
