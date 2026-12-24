@@ -46,6 +46,7 @@ Notable changes to this dotfiles repository are recorded here, following [Keep a
 
 ### Changed
 
+- Start interactive Pi and local native Pi subagents in YOLO for ordinary operations. Press Option+A on macOS or Alt+A elsewhere to switch the interactive session to Ask. Sensitive-access blocks and high-risk confirmations still apply.
 - Replace GPT-6.2 Astra with GPT-6.3 Astra in Pi's Codex model shortlist. The default remains GPT-6.2 Sol.
 - Group Ranchr's Files, Changes, Todo, and Board actions apart from the scrolling tabs. Show those actions as icons with hover labels.
 - Narrow Ranchr's default sidebar. Keep agent titles full width, move activity to hover, and hide tab and turn counters. Align space names on the left, move chevrons to the right, and separate machines with a thin accent line.

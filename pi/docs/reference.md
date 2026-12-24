@@ -349,12 +349,16 @@ These defaults support parent-directed scouting, implementation, and review with
 
 Location: `.pi/agent/extensions/permission-gate.ts`
 
-The permission gate allows `write` and `edit` calls in the current working directory by default. It prompts before file changes outside the working directory and bash commands that are not on the inspection allowlist. Each prompt can also send an optional note back to the model as steering text.
+Interactive Pi starts in YOLO. The startup label shows **Option+A** on macOS or **Alt+A** elsewhere (`alt+a` in Pi) to switch to Ask. The shortcut only turns YOLO off; `/yolo` can turn it back on. In Ask, the gate still allows writes and edits inside the working directory and prompts for ordinary changes outside it and Bash commands outside the inspection allowlist. Each prompt can send an optional note to the model as steering text. Standalone RPC, print, and JSON keep their previous behavior: RPC starts in Ask, and print/JSON permit ordinary calls without prompts but block calls that need high-risk confirmation.
+
+Local native foreground and detached Pi subagents start in YOLO. The parent registers the gate and its child startup marker as required extensions through `pi-subagents` 0.78.0. Foreground children don't load ambient extensions, and detached children can opt out of ambient discovery, so neither path relies on discovery alone. Native child tool permissions still apply. A child without interactive UI blocks calls that require one-time confirmation. This setup rejects external runners and remote placement through pi-subagents instead of starting an unguarded child.
+
+Children launched while the parent has explicitly selected Ask, enabled read-only mode, or set a session deny rule get only `read`, `grep`, `find`, and `ls` from the parent capability ceiling, subject to their own narrower tool selection. The ceiling is inherited by descendants; it doesn't copy the parent's granular rules, approvals, or scratch directories, and changing parent mode doesn't change a child already running.
 
 Prompt flow:
 
 1. Show the tool target or command preview with Allow once selected by default.
-2. Choose Allow once, Enable YOLO for this session, Deny, or More options. Selecting YOLO is the confirmation; there is no second dialog. Enabling it clears granular allow/deny rules, matching `/yolo`.
+2. Choose Allow once, Enable YOLO for this session, Deny, or More options. Selecting YOLO is the confirmation; there is no second dialog. As with `/yolo`, it clears redundant allow rules but keeps deny rules.
 3. More options offers Allow for this session or Block for this session. Narrower scopes live here, with one relevant directory and no parent/grandparent ladder. Canceling either picker returns to the main prompt without approving or denying the operation.
 4. Deny and Esc deny once immediately, without another question. Persistent denials require an explicit choice under More options.
 
@@ -384,7 +388,7 @@ The typecheck uses TypeScript from the installed `pi-lens` package when availabl
 
 Protected paths are not automatically risky to inspect. Recognized inspection such as `ls /opt/homebrew/lib`, `cat /etc/hosts`, and `git -C /private/tmp/example status` needs no protected-path confirmation. Outside YOLO, mutating variants, redirection, and unknown commands with protected absolute arguments retain the high-risk prompt. Outside YOLO, a `cd` into a protected directory qualifies for the inspection exemption only when its entire chain is inspection-only. SSH/AWS private directories retain their protected-path checks. Sensitive Bash patterns remain blocked, including explicit paths to Unix password-hash stores (`shadow`, `gshadow`, `master.passwd`, and `security/opasswd`) and macOS local-user authentication records. Literal path arguments are normalized and checked before inspection exemptions, including dot components, relative paths after simple `cd` chains, and existing symlink aliases; this uses path metadata, never file contents.
 
-Deletion, permission changes, privilege escalation, and direct SSH, SCP, or SFTP calls require one-time confirmation. So do `git reset --hard`, non-dry-run `git clean`, and pushes that use force, lease, force-if-includes, `+` refspecs, mirror, or remote deletion. These checks precede YOLO and all Git/session allowances. Git risk checks recognize global options, leading environment assignments, absolute Git executables, and common execution prefixes (`command`, `env`, `exec`, `nice`, `nohup`, `time`, `timeout`/`gtimeout`, `stdbuf`, and `xargs`). Option values are not mistaken for risk flags: `git clean -e -n -f` is destructive, not a dry run. Read-only Git inspection recognizes `git`, `/usr/bin/git`, and `/opt/homebrew/bin/git`; arbitrary executable paths aren't inferred as safe. This does not expand the all-Git session allowance. A Bash call that mixes inspection with a Git write or remote operation is not read-only as a whole. The shared Pi instructions prefer `git` from `PATH` and separate local inspection calls from Git writes and remote operations.
+Deletion, permission changes, privilege escalation, and direct SSH, SCP, or SFTP calls require one-time confirmation. So do `git reset --hard`, non-dry-run `git clean`, and pushes that use force, lease, force-if-includes, `+` refspecs, mirror, or remote deletion. These checks take precedence over YOLO and all Git/session allowances. Git risk checks recognize global options, leading environment assignments, absolute Git executables, and common execution prefixes (`command`, `env`, `exec`, `nice`, `nohup`, `time`, `timeout`/`gtimeout`, `stdbuf`, and `xargs`). Option values are not mistaken for risk flags: `git clean -e -n -f` is destructive, not a dry run. Read-only Git inspection recognizes `git`, `/usr/bin/git`, and `/opt/homebrew/bin/git`; arbitrary executable paths aren't inferred as safe. This does not expand the all-Git session allowance. A Bash call that mixes inspection with a Git write or remote operation is not read-only as a whole. The shared Pi instructions prefer `git` from `PATH` and separate local inspection calls from Git writes and remote operations.
 
 For scratch work, issue a standalone `mktemp -d` or `/usr/bin/mktemp -d` Bash call. Its successful, single-path output registers a real, user-owned directory strictly below an OS temporary root for this extension instance. With YOLO active, direct `write` and `edit` calls within that directory bypass protected-path confirmation. Ordinary Bash calls don't need scratch registration: a generic system path in a Bash argument no longer triggers a prompt by itself. This also applies to local `hc run` and `hc exec` with `--cwd`. The gate does not inspect the command launched by Herdr or enforce authorization for remote targets. Use `--on` only when the user authorizes that target. A failed call, arbitrary printed path, complex command, or temporary root itself cannot establish scope. Existing symlinks are resolved for new targets too; escapes, dangling links, and root replacement with a symlink do not qualify. Sensitive-directory checks and high-risk command checks remain in place. `/reset-rules` clears scratch registrations; reload/new instances lose them too. Directories are retained, not automatically deleted. YOLO adds brief model guidance to use standalone `mktemp -d` for scratch work.
 
@@ -396,14 +400,14 @@ OSC 777 has no delivery acknowledgement, so Pi cannot detect notifications suppr
 
 | Command | Effect |
 | --- | --- |
-| `/readonly` | Toggle read-only mode. Writes and edits are blocked. Bash is limited to safe commands |
-| `/yolo` | Toggle auto-allow mode. Sensitive bash reads stay blocked, and high-risk operations still require one-time confirmation |
+| `/readonly` | Toggle read-only mode. Writes and edits are blocked. Bash is limited to safe commands. Turning it off returns to Ask |
+| `/yolo` | Toggle between Ask and YOLO. Does not override read-only mode, session denies, sensitive blocks, or high-risk confirmation |
 | `/rules` | Show active session rules |
-| `/reset-rules` | Clear session rules, disable yolo, and disable read-only mode |
+| `/reset-rules` | Clear session rules and scratch registrations, and return to Ask |
 
 ### Session rule scopes
 
-Session rules are ephemeral and reset between Pi sessions.
+Session rules are ephemeral and reset between Pi sessions. A same-session `/reload` keeps explicit Ask, read-only mode, and deny rules, but drops allow rules and scratch registrations.
 
 Allow scopes:
 
@@ -430,7 +434,7 @@ Rules are deduplicated before being stored.
 For write and edit tools:
 
 1. Read-only mode blocks.
-2. Session deny rules block unless yolo is active.
+2. Session deny rules block, including in YOLO.
 3. Protected system paths require an interactive one-time confirmation, except ordinary YOLO work inside registered scratch scope. Sensitive-directory checks still apply.
 4. Session allow rules allow.
 5. Paths inside the working directory allow by default.
@@ -440,14 +444,14 @@ For bash:
 
 1. Known sensitive file read patterns block.
 2. Read-only mode blocks commands outside the static inspection policy, without offering approval.
-3. Destructive Git, deletion, permission-changing, privileged, and remote-execution commands require one-time confirmation. Protected absolute arguments also require confirmation unless they qualify for inspection or YOLO is active. Sensitive-directory checks still apply.
-4. Session deny rules block unless YOLO is active.
+3. Session deny rules block, including in YOLO.
+4. Destructive Git, deletion, permission-changing, privileged, and remote-execution commands require one-time confirmation. Protected absolute arguments also require confirmation unless they qualify for inspection or YOLO is active. Sensitive-directory checks still apply.
 5. Simple commands auto-allow when every chain part passes a static inspection policy.
 6. YOLO and broad session scopes, such as the current directory or Bash tool type, allow ordinary operations.
 7. Command-specific session rules allow only when every part is covered by either a static inspection policy or a matching session rule.
 8. Otherwise, prompt.
 
-Yolo mode is explicit session state. It can allow normal Git pushes and other ordinary operations, but it cannot bypass sensitive-read blocks or high-risk confirmations.
+YOLO can allow normal Git pushes and other ordinary operations, but it cannot bypass sensitive Bash blocks or high-risk confirmations.
 
 ### Safe bash commands
 

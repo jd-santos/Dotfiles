@@ -7,8 +7,8 @@
  *   /rules       Show active session permission rules
  *   /reset-rules Clear all session permission rules
  *
- * Default mode: allows writes and edits inside the working directory, then
- * prompts for other file operations and unrecognized bash commands.
+ * Interactive chat and native Pi children start in YOLO. Ask still permits
+ * working-directory edits and recognized inspection without a prompt.
  * Prompt-local hotkeys approve once, enable session YOLO, deny, or open narrower rules.
  *
  * Chained bash commands (cd && ls) are split with quote awareness, each part
@@ -29,6 +29,23 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import type { PermissionChoice } from "./lib/permission-prompt.ts";
+import { CHILD_PERMISSION_PROBE } from "./lib/permission-gate-child.ts";
+import { bindChildPermissions } from "./lib/permission-gate-subagents.ts";
+
+const ASK_SHORTCUT = "alt+a";
+const ASK_SHORTCUT_LABEL = process.platform === "darwin" ? "Option+A" : "Alt+A";
+
+// Pi replaces extension factories on /reload but keeps the session manager.
+// Carry explicit restrictions across that reload, not across session switches.
+const RELOAD_POLICY = Symbol.for("dotfiles.permission-gate.reload-policy");
+const reloadPolicyStore = globalThis as typeof globalThis & {
+	[RELOAD_POLICY]?: WeakMap<ExtensionContext["sessionManager"], {
+		explicitAsk: boolean;
+		readonly: boolean;
+		deny: PermissionRule[];
+	}>;
+};
+const reloadPolicies = reloadPolicyStore[RELOAD_POLICY] ??= new WeakMap();
 
 // Commands with predictable, inspection-only behavior. Commands that can
 // execute another program or mutate through their own arguments are handled by
@@ -1003,6 +1020,9 @@ function unreachable(value: never): never {
 export default function (pi: ExtensionAPI) {
 	let readonly = false;
 	let yolo = false;
+	let explicitAsk = false;
+	let childPermissions: Awaited<ReturnType<typeof bindChildPermissions>>;
+	let childBindingFailed = false;
 	const temporaryDirectories = new Set<string>();
 	// Session rules are intentionally ephemeral — they reset between Pi sessions.
 	let rules: SessionRules = { allow: [], deny: [] };
@@ -1013,7 +1033,8 @@ export default function (pi: ExtensionAPI) {
 		description: "Toggle read-only mode — blocks all file writes",
 		handler: async (_args, ctx) => {
 			readonly = !readonly;
-			if (readonly && yolo) yolo = false;
+			yolo = false;
+			explicitAsk = true;
 			updateStatus(ctx);
 			ctx.ui.notify(
 				readonly
@@ -1025,21 +1046,16 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.registerCommand("yolo", {
-		description: "Toggle yolo mode — auto-allow ordinary operations",
+		description: "Toggle YOLO for ordinary operations",
 		handler: async (_args, ctx) => {
-			if (!yolo) {
-				enableYolo(ctx);
-				return;
-			}
-			yolo = false;
-			updateStatus(ctx);
-			ctx.ui.notify(
-				yolo
-					? "Yolo mode on. Ordinary operations auto-allow; high-risk operations still confirm."
-					: "Yolo mode off. Prompts restored.",
-				"info",
-			);
+			if (yolo) switchToAsk(ctx);
+			else enableYolo(ctx);
 		},
+	});
+
+	pi.registerShortcut(ASK_SHORTCUT, {
+		description: "Switch permissions from YOLO to Ask",
+		handler: async (ctx) => switchToAsk(ctx),
 	});
 
 	pi.registerCommand("rules", {
@@ -1068,6 +1084,7 @@ export default function (pi: ExtensionAPI) {
 		description: "Clear all session permission rules",
 		handler: async (_args, ctx) => {
 			yolo = false;
+			explicitAsk = true;
 			readonly = false;
 			rules = { allow: [], deny: [] };
 			temporaryDirectories.clear();
@@ -1080,14 +1097,28 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	function enableYolo(ctx: ExtensionContext) {
+		if (readonly) {
+			ctx.ui.notify("Read-only mode is active. Use /readonly to disable it first.", "info");
+			return;
+		}
 		yolo = true;
-		readonly = false;
-		rules = { allow: [], deny: [] };
+		explicitAsk = false;
+		rules.allow = [];
 		updateStatus(ctx);
-		ctx.ui.notify("YOLO on for this session. Ordinary operations auto-approve; risky operations still ask.", "info");
+		ctx.ui.notify("YOLO on. Session denies still apply; high-risk operations still ask.", "info");
+	}
+
+	function switchToAsk(ctx: ExtensionContext) {
+		if (!yolo) return;
+		yolo = false;
+		explicitAsk = true;
+		updateStatus(ctx);
+		ctx.ui.notify("Permissions: Ask", "info");
 	}
 
 	function updateStatus(ctx: ExtensionContext) {
+		childPermissions?.restrict(explicitAsk || readonly || rules.deny.length > 0);
+		if (!ctx.hasUI) return;
 		const parts: string[] = [];
 		if (readonly) parts.push("readonly");
 		if (yolo) parts.push("yolo");
@@ -1096,8 +1127,33 @@ export default function (pi: ExtensionAPI) {
 		ctx.ui.setStatus("permission-gate", parts.length ? parts.join(" | ") : "ask");
 	}
 
-	pi.on("session_start", (_event, ctx) => {
-		if (ctx.hasUI) updateStatus(ctx);
+	pi.on("session_start", async (event, ctx) => {
+		const probe = { child: false };
+		pi.events.emit(CHILD_PERMISSION_PROBE, probe);
+		const previous = event.reason === "reload" ? reloadPolicies.get(ctx.sessionManager) : undefined;
+		reloadPolicies.delete(ctx.sessionManager);
+		explicitAsk = previous?.explicitAsk ?? false;
+		readonly = previous?.readonly ?? false;
+		rules.deny = previous?.deny ?? [];
+		yolo = !explicitAsk && !readonly && (ctx.mode === "tui" || probe.child);
+		try {
+			// Native children already carry the required paths in their launch snapshot.
+			if (!probe.child) childPermissions = await bindChildPermissions(ctx);
+			updateStatus(ctx);
+		} catch (error) {
+			childBindingFailed = true;
+			throw error;
+		}
+		if (ctx.mode === "tui" && yolo) {
+			ctx.ui.notify(`Permissions: YOLO · ${ASK_SHORTCUT_LABEL} for Ask`, "info");
+		}
+	});
+
+	pi.on("session_shutdown", (event, ctx) => {
+		if (event.reason === "reload") {
+			reloadPolicies.set(ctx.sessionManager, { explicitAsk, readonly, deny: rules.deny });
+		}
+		childPermissions?.dispose();
 	});
 
 	pi.on("before_agent_start", (event) => {
@@ -1134,13 +1190,13 @@ export default function (pi: ExtensionAPI) {
 		allowBashRules = true,
 		operationSignature?: string,
 	): { decision: "allow" | "deny" | "prompt"; matchedRule?: string } {
-		if (yolo) return { decision: "allow" };
-
 		for (const rule of rules.deny) {
 			if (matchRule(rule, toolName, path, parts, operationSignature)) {
 				return { decision: "deny", matchedRule: formatRule(rule) };
 			}
 		}
+
+		if (yolo) return { decision: "allow" };
 
 		for (const rule of rules.allow) {
 			if (
@@ -1679,6 +1735,10 @@ export default function (pi: ExtensionAPI) {
 		const toolName = event.toolName as string;
 		const input = event.input as Record<string, unknown>;
 
+		if (toolName === "subagent" && childBindingFailed) {
+			return { block: true, reason: "Could not set up the child permission gate. Check Pi's extension errors." };
+		}
+
 		// ── Write / Edit ─────────────────────────────────────────────
 		if (toolName === "write" || toolName === "edit") {
 			if (readonly) {
@@ -1692,7 +1752,7 @@ export default function (pi: ExtensionAPI) {
 			const operationSignature = resolvePath(path, ctx.cwd);
 			const check = getPermissionDecision(
 				toolName,
-				path,
+				operationSignature,
 				undefined,
 				true,
 				operationSignature,
@@ -1786,6 +1846,19 @@ export default function (pi: ExtensionAPI) {
 			if (readonly && !allSafe) {
 				return { block: true, reason: "Read-only mode is active. Only read commands are allowed." };
 			}
+			const check = getPermissionDecision(toolName, ctx.cwd, parts, canInferSafety, command);
+			if (check.decision === "deny") {
+				if (ctx.hasUI && check.matchedRule) {
+					ctx.ui.notify(`Blocked by rule: ${check.matchedRule}`, "warning");
+				}
+				return {
+					block: true,
+					reason: check.matchedRule
+						? `Blocked by session rule: ${check.matchedRule}.`
+						: "Blocked by session rule.",
+				};
+			}
+
 			const highDangerReason = highDangerBashReason(parts, ctx.cwd, { yolo });
 			if (highDangerReason) {
 				const result = await confirmHighRisk(
@@ -1808,34 +1881,8 @@ export default function (pi: ExtensionAPI) {
 				return undefined;
 			}
 
-			const check = getPermissionDecision(
-				toolName,
-				ctx.cwd,
-				parts,
-				canInferSafety,
-				command,
-			);
-			if (check.decision === "deny") {
-				if (ctx.hasUI && check.matchedRule) {
-					ctx.ui.notify(`Blocked by rule: ${check.matchedRule}`, "warning");
-				}
-				return {
-					block: true,
-					reason: check.matchedRule
-						? `Blocked by session rule: ${check.matchedRule}.`
-						: "Blocked by session rule.",
-				};
-			}
-
 			// Static safety requires every command part and simple shell syntax.
 			if (allSafe) return undefined;
-
-			if (readonly) {
-				return {
-					block: true,
-					reason: "Read-only mode is active. Only read commands are allowed.",
-				};
-			}
 
 			if (check.decision === "allow") return undefined;
 			if (!ctx.hasUI) return undefined;

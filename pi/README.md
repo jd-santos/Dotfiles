@@ -9,7 +9,7 @@ The files are managed with GNU Stow. Shared defaults live here; account details 
 | Change | Why I use it |
 | --- | --- |
 | **A more useful prompt** | Directory, branch, permission mode, model, and thinking level stay next to the input. The footer shows context (with the auto-compact point marked), cost, Codex allowance, and a short session summary, and opens the shelf: a drawer of session detail below the editor. Each prompt gets a timestamped rule, each finished run a one-line receipt, and the spinner shows live generation speed. |
-| **Permission controls** | Routine inspection and edits inside the working directory don't interrupt me. Other operations get a confirmation prompt, with one-time or session-scoped approval. `/readonly` blocks changes. |
+| **Permission controls** | Interactive Pi starts in YOLO for ordinary operations. Switch to Ask for more prompts, or use `/readonly` to block changes. High-risk operations still require confirmation. |
 | **Formatting after edits** | Prettier, Ruff, gofmt, or gdformat runs after Pi writes a supported file. |
 | **Code navigation and diagnostics** | Pi Lens adds symbol search, module outlines, AST search, and LSP checks so the agent can inspect code without reading whole files. |
 | **Context-aware work sizing** | The agent gets a capacity advisory at each prompt. It starts wrapping up at 50%; a separate extension requests compaction after a turn reaches 80%. |
@@ -82,7 +82,7 @@ current session.
 
 *Recreation with an example command. The second panel shows More options → Allow for this session. Icons and spacing vary by terminal.*
 
-The default isn't “ask before everything.” Writes and edits inside the working directory and recognized inspection commands can run without a prompt. That includes plain Git status and diff checks using either system or Homebrew Git. Pi's shared instructions keep inspection separate from Git changes and remote operations, so the checks don't get pulled into an approval prompt.
+Interactive Pi and local native Pi subagents start in YOLO, which auto-approves ordinary operations. Press **Option+A** (**Alt+A** on other platforms) in the chat editor to switch to Ask, or use `/yolo` to toggle. Ask still auto-approves working-directory writes and recognized inspection, including Git status and diff checks.
 
 At a TUI permission prompt, `a` allows once, `y` enables YOLO for this session, `d` denies once, and `m` opens More options. Selecting YOLO is the confirmation, with no second dialog. `v` toggles the full bash command and `n` adds a note. Arrow keys and Enter also work, with Allow once selected by default; Esc denies once. These hotkeys apply only while the permission prompt is open.
 
@@ -93,11 +93,11 @@ More options keeps narrower session allow/block rules available, with just the r
 | `/readonly` | Toggle read-only mode: block writes and edits, restrict bash to safe inspection |
 | `/yolo` | Toggle auto-approval for ordinary operations |
 | `/rules` | Show session rules |
-| `/reset-rules` | Clear rules and return to default mode |
+| `/reset-rules` | Clear rules and return to Ask |
 
 Recognized inspection can reference system directories without a prompt, including `ls /opt/homebrew/lib` and `git -C /private/tmp/example status`. In YOLO, a system path in a Bash argument does not by itself trigger approval. Direct `write` and `edit` calls still check protected paths; a successful standalone `mktemp -d` call registers a session-owned scratch directory for those tools. Other temporary paths aren't automatically trusted; scratch scope rejects symlink escapes and resets with `/reset-rules` or a fresh extension instance.
 
-Sensitive Bash reads stay blocked. The gate still asks for one-time confirmation for recognized high-risk commands, including deletion, permission changes, and direct `ssh`, `scp`, and `sftp` calls. So do `git reset --hard`, non-dry-run `git clean`, force pushes (including `--force-with-lease` and `+` refspecs), and remote deletion or mirror pushes. Normal pushes remain ordinary operations. Permission prompts can also trigger a desktop notification where supported.
+Sensitive Bash reads stay blocked. The gate still asks for one-time confirmation for recognized high-risk commands, including deletion, permission changes, and direct `ssh`, `scp`, and `sftp` calls. So do `git reset --hard`, non-dry-run `git clean`, force pushes (including `--force-with-lease` and `+` refspecs), and remote deletion or mirror pushes. Normal pushes remain ordinary operations. A headless child blocks calls that need one-time confirmation. Children launched while the parent has explicitly selected Ask, enabled read-only mode, or set a deny rule get inspection tools only. Permission prompts can also trigger a desktop notification where supported.
 
 This is a consent layer, **not a sandbox**. Extensions and child Pi processes run with my user permissions. The shell scanner isn't a complete parser. [Rules, command handling, and notification support](docs/reference.md#permission-gate)
 

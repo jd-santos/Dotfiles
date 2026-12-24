@@ -60,11 +60,12 @@ shortcut and installation reference.
 
 ### Pi
 
-On macOS the terminal must send Option as Alt for the shelf shortcut.
+On macOS the terminal must send Option as Alt for the shelf and permission shortcuts.
 
 | Shortcut   | Description                                         |
 | ---------- | --------------------------------------------------- |
 | `Option+s` | Open or close the shelf below the editor (`/shelf`) |
+| `Option+A` on macOS, `Alt+A` elsewhere | Switch Pi permissions from YOLO to Ask |
 | `Cmd+R` on macOS, `Ctrl+Alt+R` elsewhere | Open or focus the [floating Pi reply reader](pi/README.md#read-long-replies-in-herdr) in Herdr App |
 
 ### Herdr App
