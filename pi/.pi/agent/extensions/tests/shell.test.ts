@@ -83,6 +83,7 @@ function harness(order = [footerModule.default, editorModule.default]) {
 		registerCommand(name: string, command: any) {
 			commands.set(name, command);
 		},
+		registerShortcut() {},
 		registerTool() {},
 		registerEntryRenderer(customType: string, renderer: any) {
 			renderers.set(customType, renderer);
@@ -109,6 +110,7 @@ function harness(order = [footerModule.default, editorModule.default]) {
 	};
 	const ctx = {
 		cwd: "/workspace/projects/Dotfiles",
+		mode: "tui",
 		hasUI: true,
 		model: {
 			id: "openai/gpt-5.6-luna",
@@ -121,7 +123,7 @@ function harness(order = [footerModule.default, editorModule.default]) {
 			percent: 38,
 			contextWindow: 128000,
 		}),
-		sessionManager: { getBranch: () => entries },
+		sessionManager: { getBranch: () => entries, getSessionId: () => "shell-test", getSessionFile: () => undefined },
 		ui: {
 			theme,
 			setStatus(name: string, text: string) {
@@ -325,9 +327,9 @@ test("the permission gate publishes its actual initial and toggled modes", async
 	]);
 	h.statuses.delete("permission-gate");
 	await h.emit("session_start");
-	assert.match(layout.plain(h.editor.render(80)[0]), /perm ask/);
-	await h.commands.get("yolo").handler("", h.ctx);
 	assert.match(layout.plain(h.editor.render(80)[0]), /perm yolo/);
+	await h.commands.get("yolo").handler("", h.ctx);
+	assert.match(layout.plain(h.editor.render(80)[0]), /perm ask/);
 	await h.commands.get("reset-rules").handler("", h.ctx);
 	assert.match(layout.plain(h.editor.render(80)[0]), /perm ask/);
 	await h.emit("session_shutdown");

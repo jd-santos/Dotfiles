@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
+import { randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,25 +12,43 @@ const piDir = process.env.PI_TEST_PACKAGE_DIR ?? join(execFileSync("npm", ["root
 const require = createRequire(join(piDir, "package.json"));
 const { createJiti } = require("jiti");
 const tuiPath = require.resolve("@earendil-works/pi-tui");
+const typeboxPath = require.resolve("typebox");
 const jiti = createJiti(import.meta.url, {
 	fsCache: false,
 	alias: {
 		"@earendil-works/pi-coding-agent": join(piDir, "dist/index.js"),
 		"@earendil-works/pi-tui": tuiPath,
+		"@earendil-works/pi-agent-core": join(piDir, "node_modules/@earendil-works/pi-agent-core/dist/index.js"),
+		"@earendil-works/pi-ai": join(piDir, "dist/core/extensions/pi-ai-extension-view.js"),
+		"typebox/compile": require.resolve("typebox/compile"),
+		"typebox/value": require.resolve("typebox/value"),
+		typebox: typeboxPath,
 	},
 });
 const gate = await jiti.import(fileURLToPath(new URL("../permission-gate.ts", import.meta.url)));
+const childMarker = await jiti.import(fileURLToPath(new URL("../lib/permission-gate-child.ts", import.meta.url)));
 const { KeybindingsManager } = await import(join(piDir, "dist/core/keybindings.js"));
 const { visibleWidth } = await import(tuiPath);
-const { Theme } = await import(join(piDir, "dist/index.js"));
+const { DefaultResourceLoader, SessionManager, SettingsManager, Theme, getAgentDir } = await import(join(piDir, "dist/index.js"));
+const { ExtensionRunner } = await import(join(piDir, "dist/core/extensions/runner.js"));
+const subagentsRequire = createRequire(join(getAgentDir(), "npm/package.json"));
+let subagentsDir: string | undefined;
+try { subagentsDir = join(subagentsRequire.resolve("pi-subagents"), ".."); } catch { /* Optional integration dependency. */ }
+const subagentsModule = (path: string) => jiti.import(join(subagentsDir!, "src", path));
 const palette = JSON.parse(readFileSync(new URL("../../themes/catppuccin-mocha.json", import.meta.url), "utf8"));
 const resolveColor = (value: string): string => palette.vars[value] ? resolveColor(palette.vars[value]) : value;
 const colors = Object.fromEntries(Object.entries(palette.colors).map(([key, value]) => [key, resolveColor(value as string)]));
 const theme = new Theme(colors, colors, "truecolor");
 
-function harness(options: { mode?: string; keys?: Record<string, string[]> } = {}) {
+function harness(options: {
+	mode?: string; keys?: Record<string, string[]>; child?: boolean; sessionFile?: string;
+	sessionManager?: { getSessionId(): string; getSessionFile(): string | undefined };
+} = {}) {
 	const handlers = new Map<string, any>();
 	const commands = new Map<string, any>();
+	const shortcuts = new Map<string, any>();
+	const listeners = new Map<string, (data: unknown) => void>();
+	const notices: string[] = [];
 	const statuses: string[] = [];
 	const widgets = new Map<string, unknown>();
 	const messages: string[] = [];
@@ -43,7 +62,7 @@ function harness(options: { mode?: string; keys?: Record<string, string[]> } = {
 		theme,
 		setStatus: (_name: string, value: string) => statuses.push(value),
 		setWidget: (name: string, value: unknown) => widgets.set(name, value),
-		notify: () => {},
+		notify: (message: string) => notices.push(message),
 		select: async (title: string, items: string[]) => {
 			const select = selections.shift();
 			assert.ok(select, `Unexpected selector: ${title}`);
@@ -75,15 +94,28 @@ function harness(options: { mode?: string; keys?: Record<string, string[]> } = {
 			return value;
 		},
 	};
-	const ctx = { mode: options.mode ?? "tui", hasUI: true, cwd: "/workspace/demo", ui };
-	gate.default({
+	const id = randomUUID();
+	const mode = options.mode ?? "tui";
+	const ctx = { mode, hasUI: mode === "tui" || mode === "rpc", cwd: "/workspace/demo", ui,
+		sessionManager: options.sessionManager ?? { getSessionId: () => id, getSessionFile: () => options.sessionFile } };
+	const pi = {
 		on: (name: string, handler: any) => handlers.set(name, handler),
 		registerCommand: (name: string, command: any) => commands.set(name, command),
+		registerShortcut: (key: string, shortcut: any) => shortcuts.set(key, shortcut),
+		events: {
+			on: (name: string, handler: (data: unknown) => void) => listeners.set(name, handler),
+			emit: (name: string, data: unknown) => listeners.get(name)?.(data),
+		},
 		exec: async () => ({ code: 0, stdout: "", stderr: "" }),
 		sendUserMessage: (message: string) => messages.push(message),
-	});
+	};
+	gate.default(pi);
+	if (options.child) childMarker.default(pi);
 	return {
-		ctx, customKeys, selections, inputs, screens, customOptions, statuses, widgets, messages,
+		id, ctx, customKeys, selections, inputs, screens, customOptions, statuses, widgets, messages, notices, shortcuts,
+		start: (reason = "startup") => handlers.get("session_start")({ reason }, ctx),
+		shutdown: (reason = "quit") => handlers.get("session_shutdown")({ reason }, ctx),
+		prompt: () => handlers.get("before_agent_start")({ systemPrompt: "Base prompt" }, ctx),
 		command: (name: string) => commands.get(name).handler("", ctx),
 		call: (command = "npm test") => handlers.get("tool_call")({ toolName: "bash", input: { command } }, ctx),
 		write: (path: string) => handlers.get("tool_call")({ toolName: "write", input: { path } }, ctx),
@@ -99,6 +131,159 @@ const choose = (prefix: string) => (_title: string, items: string[]) => {
 	return selected;
 };
 const plain = (screen: string[]) => screen.join("\n").replace(/\x1b\[[0-9;]*m/g, "");
+
+test("interactive startup defaults to YOLO and the advertised shortcut restores Ask", async (t) => {
+	const h = harness();
+	t.after(h.shutdown);
+	await h.start();
+	assert.deepEqual(h.statuses, ["yolo"]);
+	assert.deepEqual(h.notices, [`Permissions: YOLO · ${process.platform === "darwin" ? "Option+A" : "Alt+A"} for Ask`]);
+	assert.match(h.prompt().systemPrompt, /YOLO permits ordinary Bash/);
+	assert.equal(await h.call(), undefined);
+	assert.equal(await h.write("../other/demo.txt"), undefined);
+	await h.shortcuts.get("alt+a").handler(h.ctx);
+	await h.shortcuts.get("alt+a").handler(h.ctx);
+	assert.equal(h.statuses.at(-1), "ask");
+	assert.equal(h.prompt(), undefined);
+	h.customKeys.push(["d"]);
+	assert.equal((await h.call()).block, true);
+	await h.command("yolo");
+	assert.equal(await h.call(), undefined);
+	await h.command("reset-rules");
+	assert.equal(h.statuses.at(-1), "ask");
+});
+
+test("native child startup uses YOLO without a UI and blocks sensitive and high-risk calls", async () => {
+	const h = harness({ mode: "print", child: true });
+	await h.start();
+	assert.equal(h.prompt() !== undefined, true);
+	assert.equal(await h.call("touch /opt/example"), undefined);
+	assert.match((await h.call("rm demo.txt")).reason, /requires an interactive confirmation/);
+	assert.match((await h.write("/etc/demo")).reason, /requires an interactive confirmation/);
+	assert.match((await h.call("cat .env")).reason, /sensitive files/);
+	assert.deepEqual(h.notices, []);
+	await h.command("readonly");
+	await h.command("yolo");
+	assert.match((await h.call("touch /opt/example")).reason, /Read-only mode/);
+	await h.command("readonly");
+	assert.match((await h.call("touch /opt/example")).reason, /requires an interactive confirmation/);
+});
+
+test("standalone headless modes still require confirmation for non-inspection system paths", async (t) => {
+	for (const mode of ["print", "json"]) {
+		const h = harness({ mode });
+		t.after(h.shutdown);
+		await h.start();
+		assert.equal(h.prompt(), undefined);
+		assert.equal(await h.call("npm test"), undefined);
+		assert.match((await h.call("touch /opt/example")).reason, /requires an interactive confirmation/);
+	}
+});
+
+test("same-session reload preserves explicit Ask, readonly and deny restrictions", async (t) => {
+	const original = harness();
+	await original.start();
+	await original.shortcuts.get("alt+a").handler(original.ctx);
+	original.customKeys.push(["m"]);
+	original.selections.push(choose("Block for"), choose("⌨️  npm"));
+	await original.call();
+	original.shutdown("reload");
+	const ask = harness({ sessionManager: original.ctx.sessionManager });
+	await ask.start("reload");
+	assert.equal(ask.statuses.at(-1), "-1");
+	assert.equal(ask.prompt(), undefined);
+	assert.match((await ask.call()).reason, /session rule/);
+	await ask.command("readonly");
+	ask.shutdown("reload");
+	const readonly = harness({ sessionManager: original.ctx.sessionManager });
+	t.after(readonly.shutdown);
+	await readonly.start("reload");
+	await readonly.shortcuts.get("alt+a").handler(readonly.ctx);
+	await readonly.command("yolo");
+	assert.equal(readonly.statuses.at(-1), "readonly | -1");
+	assert.match((await readonly.write("demo.txt")).reason, /Read-only mode/);
+	const fresh = harness();
+	t.after(fresh.shutdown);
+	await fresh.start("new");
+	assert.equal(fresh.statuses.at(-1), "yolo");
+});
+
+test("pinned subagent plans load the gate and carry parent restrictions without launching agents", {
+	skip: !subagentsDir && "pi-subagents is not installed in the Pi agent directory",
+}, async (t) => {
+	const { buildInProcessChildLaunch, inheritedChildRuntime } = await subagentsModule("runs/shared/child-launch.js");
+	const { resolveCurrentSubagentCapabilityCeiling } = await subagentsModule("runs/shared/capability-ceiling.js");
+	const { assertRequiredChildExtensionsAdmitted, resolveRequiredChildExtensions } = await subagentsModule("shared/required-child-extensions.js");
+	const { registerPermissionGate } = await subagentsModule("runs/shared/subagent-prompt-runtime.js");
+	const cwd = mkdtempSync(join(tmpdir(), "pi-gate-launch-test-"));
+	t.after(() => rmSync(cwd, { recursive: true, force: true }));
+	const h = harness({ sessionFile: join(cwd, "parent.jsonl") });
+	t.after(h.shutdown);
+	await h.start();
+	const makePlan = (host: string, extensions?: string[], inherited?: unknown) => buildInProcessChildLaunch({
+		host, cwd, extensions, inherited, childAgentName: "fixture", childIndex: 0,
+		parentSessionId: h.id, tools: ["read", "bash", "edit", "write"],
+		capabilityCeiling: inherited ? undefined : resolveCurrentSubagentCapabilityCeiling(h.ctx.sessionManager.getSessionFile()),
+	});
+	assert.deepEqual(resolveRequiredChildExtensions(h.id), resolveRequiredChildExtensions(h.ctx.sessionManager.getSessionFile()));
+	for (const [host, extensions] of [["parent", undefined], ["runner", []], ["runner", undefined]] as const) {
+		const { session } = makePlan(host, extensions === undefined ? undefined : [...extensions]);
+		assert.equal(session.ambientExtensions, host === "runner" && extensions === undefined);
+		assert.equal(session.requiredExtensions.length, 2);
+		assert.equal(session.tools.includes("bash"), true);
+		// Use the real SDK loader and event bus, but no model, tool execution, or child process.
+		const loader = new DefaultResourceLoader({
+			cwd, agentDir: cwd, settingsManager: SettingsManager.inMemory(),
+			noExtensions: !session.ambientExtensions, noSkills: true,
+			additionalExtensionPaths: session.extensionPaths,
+			extensionFactories: [(pi: any) => registerPermissionGate(pi, { rules: { write: "deny" } })],
+		});
+		await loader.reload();
+		const loaded = loader.getExtensions();
+		assert.deepEqual(loaded.errors, []);
+		// The child host orders its inline runtime (including native permissions) first.
+		const runner = new ExtensionRunner([...loaded.extensions].sort((a, b) =>
+			Number(b.path.startsWith("<inline")) - Number(a.path.startsWith("<inline"))),
+		loaded.runtime, cwd, SessionManager.inMemory(cwd), undefined);
+		runner.setUIContext(undefined, "print");
+		assert.equal(runner.getShortcuts(new KeybindingsManager().getEffectiveConfig()).has("alt+a"), true);
+		assert.deepEqual(runner.getShortcutDiagnostics(), []);
+		const errors: unknown[] = [];
+		runner.onError((error: unknown) => errors.push(error));
+		await runner.emit({ type: "session_start", reason: "startup" });
+		const call = (toolName: string, input: Record<string, string>) => runner.emitToolCall({ type: "tool_call", toolCallId: "fixture", toolName, input });
+		assert.equal(await call("bash", { command: "touch /opt/example" }), undefined);
+		assert.match((await call("write", { path: "demo.txt" })).reason, /pi-subagents permission rule/);
+		assert.match((await call("bash", { command: "rm demo.txt" })).reason, /interactive confirmation/);
+		assert.match((await call("bash", { command: "cat .env" })).reason, /sensitive files/);
+		await runner.emit({ type: "session_shutdown", reason: "quit" });
+		assert.deepEqual(errors, []);
+	}
+	const snapshots = [resolveRequiredChildExtensions(h.id)];
+	assert.throws(() => assertRequiredChildExtensionsAdmitted(snapshots, { agent: "fixture", runnerType: "external-cli" }), /requires child extensions/);
+	assert.throws(() => assertRequiredChildExtensionsAdmitted(snapshots, { agent: "fixture", machine: "remote" }), /requires child extensions/);
+	const assertReadOnlyChildren = () => {
+		const plan = makePlan("parent");
+		assert.deepEqual(plan.session.tools, ["read"]);
+		assert.deepEqual(makePlan("runner", [], inheritedChildRuntime(plan.config)).session.tools, ["read"]);
+	};
+	await h.shortcuts.get("alt+a").handler(h.ctx);
+	assertReadOnlyChildren();
+	h.customKeys.push(["m"]);
+	h.selections.push(choose("Block for"), choose("⌨️  npm"));
+	await h.call();
+	await h.command("yolo");
+	assertReadOnlyChildren();
+	await h.command("reset-rules");
+	await h.command("yolo");
+	assert.equal(makePlan("runner").session.tools.includes("bash"), true);
+	await h.command("readonly");
+	await h.command("yolo");
+	assertReadOnlyChildren();
+	h.shutdown();
+	assert.deepEqual(resolveRequiredChildExtensions(h.id), []);
+	assert.equal(resolveCurrentSubagentCapabilityCeiling(h.ctx.sessionManager.getSessionFile()), undefined);
+});
 
 test("Enter and a approve once without enabling YOLO; prompt reports blocked permission status", async () => {
 	const h = harness();
@@ -202,15 +387,23 @@ test("persistent deny rules require explicit advanced selection and block matchi
 	assert.equal(h.screens.length, 1);
 });
 
-test("enabling YOLO from a prompt clears granular rules just like /yolo", async () => {
+test("enabling YOLO preserves session denies, including before high-risk approval", async () => {
 	const h = harness();
 	h.customKeys.push(["m"], ["y"]);
 	h.selections.push(choose("Block for"), choose("⌨️  npm"));
 	await h.call();
 	assert.equal(await h.call("python3 demo.py"), undefined);
-	assert.equal(h.statuses.at(-1), "yolo");
+	assert.equal(h.statuses.at(-1), "yolo | -1");
+	assert.match((await h.call("npm install")).reason, /session rule/);
 	await h.command("yolo");
-	assert.equal(h.statuses.at(-1), "ask");
+	h.customKeys.push(["m"]);
+	h.selections.push(choose("Block for"), choose("🔧 This tool type (bash)"));
+	await h.call("python3 demo.py");
+	await h.command("yolo");
+	assert.match((await h.call("rm demo.txt")).reason, /session rule/);
+	assert.match((await h.call("cat .env")).reason, /sensitive files/);
+	assert.equal(h.screens.length, 3);
+	await h.command("reset-rules");
 	h.customKeys.push(["a"]);
 	assert.equal(await h.call(), undefined);
 });
@@ -234,9 +427,10 @@ test("notes on denial are returned as the blocking reason", async () => {
 	assert.match((await h.call()).reason, /Use the local fixture instead/);
 });
 
-test("high-risk prompts cannot enable YOLO or session rules, even when YOLO is active", async () => {
+test("high-risk prompts cannot enable YOLO or session rules at interactive startup", async (t) => {
 	const h = harness();
-	await h.command("yolo");
+	t.after(h.shutdown);
+	await h.start();
 	for (const command of ["rm demo.txt", "chmod 755 demo.sh", "ssh example.invalid",
 		"git reset --hard", "git clean -fd", "git push --force", "git push --force-with-lease",
 		"git push origin +HEAD:main", "git push --mirror"]) {
@@ -425,8 +619,12 @@ test("complex commands do not gain executable-pattern scopes", async () => {
 	assert.equal(await h.call("python3 <<'PY'\nprint('demo')\nPY"), undefined);
 });
 
-test("RPC retains ordinary selection dialogs and cancellation denies once", async () => {
+test("RPC retains Ask at startup and ordinary selection dialogs", async (t) => {
 	const h = harness({ mode: "rpc" });
+	t.after(h.shutdown);
+	await h.start();
+	assert.equal(h.statuses.at(-1), "ask");
+	assert.deepEqual(h.notices, []);
 	h.selections.push(choose("[y]"));
 	assert.equal(await h.call(), undefined);
 	assert.equal(h.statuses.at(-1), "yolo");

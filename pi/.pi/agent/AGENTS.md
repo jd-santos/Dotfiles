@@ -153,13 +153,13 @@ For local Git inspection, use `git` from `PATH`, with `git -C <worktree>` when n
 
 The `permission-gate` extension controls tool access:
 
-- **Default**: writes and edits inside the working directory auto-allow. Changes outside it and bash commands not on the inspection allowlist prompt for confirmation. Sensitive file access is always blocked.
+- **Startup**: interactive Pi and local native Pi subagents start in YOLO for ordinary operations. Press Option+A (Alt+A outside macOS) to switch interactive Pi to Ask. Ask still auto-allows writes and edits in the working directory and recognized Bash inspection. Sensitive-file restrictions still apply.
 - **`/readonly`**: blocks all writes and restricts bash to the read-only allowlist.
-- **`/yolo`**: toggles auto-approval for ordinary operations. A generic system path in a Bash argument does not trigger approval by itself. Direct `write` and `edit` calls on protected paths still need confirmation outside registered scratch space. Use a standalone `mktemp -d` Bash call to register scratch space; `/reset-rules` and fresh extension instances clear registrations. Sensitive-file checks remain active. Deletion, permission changes, SSH/SCP/SFTP, hard Git resets, non-dry-run Git clean, force pushes (including leases and `+` refspecs), and remote deletion/mirror pushes still need one-time confirmation. Use Herdr `--on` only when the user authorizes the remote target.
+- **`/yolo`**: toggles auto-approval for ordinary operations. Read-only mode and session denies take precedence. A generic system path in a Bash argument does not trigger approval by itself. Direct `write` and `edit` calls on protected paths still need confirmation outside registered scratch space. Use a standalone `mktemp -d` Bash call to register scratch space; `/reset-rules` and fresh extension instances clear registrations. Sensitive-file checks remain active. Deletion, permission changes, SSH/SCP/SFTP, hard Git resets, non-dry-run Git clean, force pushes (including leases and `+` refspecs), and remote deletion/mirror pushes still need one-time confirmation. Use Herdr `--on` only when the user authorizes the remote target.
 - **`/rules`**: shows active session permission rules (allow/deny rules set during the session).
-- **`/reset-rules`**: clears all session rules and resets to default mode.
+- **`/reset-rules`**: clears all session rules and returns to Ask.
 
-**Permission prompts**: `a` allows once (the default), `y` explicitly enables session YOLO, `d` or Esc denies once, and `m` opens narrower session allow/block scopes. `v` toggles the full bash command; `n` adds a note. Hotkeys apply only inside the prompt. More options offers one relevant directory, not parent/grandparent directories. High-risk prompts omit YOLO and persistent permissions. Rules reset between sessions.
+**Permission prompts**: `a` allows once (the default), `y` explicitly enables session YOLO, `d` or Esc denies once, and `m` opens narrower session allow/block scopes. `v` toggles the full bash command; `n` adds a note. Hotkeys apply only inside the prompt. More options offers one relevant directory, not parent/grandparent directories. High-risk prompts omit YOLO and persistent permissions. Headless children block operations that require one-time approval. Children launched under explicit Ask, read-only mode, or an active session deny receive inspection tools only. Rules reset between sessions; explicit Ask, read-only mode, and denies survive a same-session `/reload`.
 
 ## Auto-Formatting
 

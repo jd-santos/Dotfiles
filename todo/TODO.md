@@ -17,7 +17,7 @@
   - [x] Keep interpreters, execution wrappers, package managers, network tools, and complex shell syntax behind prompts
   - [x] Require every command in a chain to be covered by static safety or session allow rules
   - [x] Add separate read-only Git and all Git session scopes
-  - [ ] Smoke test the stowed Git gate after `/reload`: in default mode, verify bare and Homebrew Git status do not prompt and deny a Git write at its prompt
+  - [ ] Smoke test the stowed Git gate after `/reload`: switch to Ask and verify bare and Homebrew Git status do not prompt, then deny a Git write at its prompt
   - [ ] After `/reload`, verify local Herdr `run` and `exec` with a system-path `--cwd` no longer prompt in YOLO, while direct protected edits and high-risk commands still do
   - [x] Add helper-level regression tests for command analysis and rule coverage
   - [x] Sync Pi README and reference documentation
@@ -25,6 +25,12 @@
   - [x] Broaden bash permissions with a hybrid risk policy and preserve hard blocks for sensitive access
   - [x] Reorder permission scopes: exact session pattern, yolo, global write/edit, tool-specific choices, then directories
   - [x] Update Pi permission documentation and run focused regression checks
+- [ ] Default ordinary Pi operations to YOLO
+  - [x] Start interactive chat and local native children in YOLO; add Option+A (Alt+A outside macOS) to return to Ask
+  - [x] Require the gate in foreground and detached child launch plans; preserve explicit parent restrictions with an inspection-only ceiling
+  - [x] Test startup, overrides, and existing sensitive/high-risk behavior without launching a model or subagent
+  - [x] Complete correctness and design review; pass 61 focused checks, including SDK typechecking and launch-plan tests
+  - [ ] After deployment, smoke test the editor shortcut and native foreground/detached runs
 
 ## P3: Essential
 
